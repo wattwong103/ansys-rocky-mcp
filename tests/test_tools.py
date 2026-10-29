@@ -106,6 +106,62 @@ async def test_selection_process_filters_results(study: Client) -> None:
     assert selection.data["name"] in processes.data["processes"]
 
 
+async def test_output_properties_can_be_discovered(study: Client) -> None:
+    """Curve names are discovered rather than guessed."""
+    result = await study.call_tool("rocky_list_output_properties")
+    assert "Particles Count" in result.data["curve_names"]
+    assert "Particles Mass Flow In" in result.data["output_properties"]
+    assert "Velocity : Translational : Absolute" in result.data["grid_functions"]
+
+
+async def test_export_particles_to_stl(study: Client, tmp_path) -> None:
+    """A particle shape is exported to an STL file."""
+    objects = await study.call_tool("rocky_list_processes")
+    particles = [
+        entry["id"]
+        for entry in objects.data["registered_objects"]
+        if entry["category"] == "particle"
+    ]
+    assert particles
+
+    target = tmp_path / "particle.stl"
+    result = await study.call_tool(
+        "rocky_export_results",
+        {"kind": "particles_stl", "path": str(target), "entities": [particles[0]]},
+    )
+    assert result.data["exists"] is True
+    assert target.exists()
+
+
+async def test_export_geometry_loads(study: Client, tmp_path) -> None:
+    """Geometry loads are exported to a CSV file."""
+    target = tmp_path / "loads.csv"
+    result = await study.call_tool(
+        "rocky_export_results",
+        {"kind": "geometry_loads", "path": str(target), "entities": ["Wall 1"]},
+    )
+    assert result.data["exists"] is True
+    assert target.exists()
+
+
+async def test_export_rejects_an_unknown_kind(study: Client, tmp_path) -> None:
+    """An unknown export kind is reported."""
+    with pytest.raises(ToolError, match="Unknown export kind"):
+        await study.call_tool(
+            "rocky_export_results",
+            {"kind": "spreadsheet", "path": str(tmp_path / "x.csv"), "entities": ["Wall 1"]},
+        )
+
+
+async def test_export_requires_entities(study: Client, tmp_path) -> None:
+    """An export without entities is rejected with an actionable message."""
+    with pytest.raises(ToolError, match="needs at least one entity"):
+        await study.call_tool(
+            "rocky_export_results",
+            {"kind": "geometry_stl", "path": str(tmp_path / "x.stl")},
+        )
+
+
 async def test_final_angle_is_rejected_for_cube_selections(study: Client) -> None:
     """A cube selection has no final angle, so the tool refuses one."""
     with pytest.raises(ToolError, match="cylinder selections only"):

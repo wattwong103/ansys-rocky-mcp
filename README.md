@@ -27,9 +27,9 @@ Rocky study, run it, and read the results.
 
 | | |
 |---|---|
-| **Tools** | 25 (session, project, setup, run control, results, Python escape hatch) |
+| **Tools** | 27 (session, project, setup, run control, results, export, Python escape hatch) |
 | **Transport** | `stdio` (default) and `http` |
-| **Verified** | Full workflow end-to-end over a real MCP stdio handshake, 68 automated tests |
+| **Verified** | Full workflow end-to-end over a real MCP stdio handshake, 74 automated tests |
 | **Requires** | Python ≥ 3.12, `ansys-common-mcp`, `ansys-rocky-core` |
 | **Real solver** | Needs a locally installed + licensed **Ansys Rocky 2024 R2 or newer** |
 
@@ -214,6 +214,8 @@ register the server, or edit `~/.minimax/mcp.json`.
 | `rocky_get_grid_function_stats` | Min/max of a grid function over the time set. |
 | `rocky_create_selection` | Create a cylinder or cube selection process. |
 | `rocky_list_processes` | List user processes and registered objects. |
+| `rocky_list_output_properties` | Discover the available curves and output properties. |
+| `rocky_export_results` | Export particle shapes, geometry, geometry loads or FEM forces. |
 | `rocky_run_python` | Run arbitrary Python in a persistent session (escape hatch). |
 
 ### Object identifiers
@@ -283,7 +285,8 @@ src/ansys_rocky_mcp/
     ├── project_tools.py     project lifecycle + study description
     ├── setup_tools.py       geometry, particles, inlets, domain, solver, motion
     ├── run_tools.py         start / poll / wait
-    └── results_tools.py     curves, grid functions, selections, Python escape hatch
+    ├── results_tools.py     curves, grid functions, selections, Python escape hatch
+    └── export_tools.py      output property discovery and result export
 ```
 
 The tool layer is written against the **Rocky application object** — the same interface
@@ -343,7 +346,9 @@ so the two cannot drift apart silently.
   differences on the first run against a real installation.
 - The mock backend models bulk transport, not particle–particle contact mechanics. It is
   a simulator for interface exploration and testing, **not** a DEM solver.
-- Result export through the Rocky export toolkit is not exposed as a tool yet.
+- Export covers particle shapes, geometry, geometry loads and FEM forces. The remaining
+  export toolkit entries (`ExportHTC`, `ExportGeometryLoadsMultiTime`) are not exposed
+  as tools.
 
 ### An API detail worth knowing
 

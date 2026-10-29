@@ -41,6 +41,8 @@ EXPECTED_TOOLS = {
     "rocky_create_selection",
     "rocky_list_processes",
     "rocky_run_python",
+    "rocky_list_output_properties",
+    "rocky_export_results",
 }
 
 
@@ -165,7 +167,7 @@ def test_registry_assigns_stable_identifiers() -> None:
 
 
 @pytest.mark.asyncio
-async def test_stdio_transport_serves_a_real_mcp_session() -> None:
+async def test_stdio_transport_serves_a_real_mcp_session(tmp_path) -> None:
     """The server speaks MCP over stdio when launched as a subprocess."""
     transport = StdioTransport(
         command=sys.executable,
@@ -202,3 +204,17 @@ async def test_stdio_transport_serves_a_real_mcp_session() -> None:
 
         curve = await client.call_tool("rocky_get_curve", {"name": "Particles Count"})
         assert curve.data["number_of_points"] > 1
+
+        properties = await client.call_tool("rocky_list_output_properties")
+        assert "Particles Count" in properties.data["curve_names"]
+
+        exported = await client.call_tool(
+            "rocky_export_results",
+            {
+                "kind": "particles_stl",
+                "path": str(tmp_path / "particle.stl"),
+                "entities": [particle.data["particle_id"]],
+            },
+        )
+        assert exported.data["exists"] is True
+        assert (tmp_path / "particle.stl").exists()

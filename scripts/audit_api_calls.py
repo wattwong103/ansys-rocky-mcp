@@ -35,7 +35,7 @@ INHERITED = {
 
 CALL = re.compile(
     r"\.(Get|Set|Create|Import|Start|Stop|Is|Has|Add|Remove|Enable|Disable|Reset|Refresh|"
-    r"Delete|Update|Open|Save|Close|Exit|Extend|Apply|Iter|Playback)[A-Za-z0-9_]*\s*\("
+    r"Delete|Update|Open|Save|Close|Exit|Extend|Apply|Iter|Playback|Export)[A-Za-z0-9_]*\s*\("
 )
 
 

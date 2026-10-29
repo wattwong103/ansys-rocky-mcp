@@ -27,7 +27,7 @@ SRC = ROOT / "src" / "ansys_rocky_mcp"
 
 CALL = re.compile(
     r"\.(Get|Set|Create|Import|Start|Stop|Is|Has|Add|Remove|Enable|Disable|Reset|Refresh|"
-    r"Delete|Update|Open|Save|Close|Exit|Extend|Apply|Iter|Playback)[A-Za-z0-9_]*\s*\("
+    r"Delete|Update|Open|Save|Close|Exit|Extend|Apply|Iter|Playback|Export)[A-Za-z0-9_]*\s*\("
 )
 
 #: Mock class -> the upstream Rocky class (or classes) it stands for.
@@ -50,6 +50,7 @@ MOCK_MIRRORS: dict[str, tuple[str, ...]] = {
     "MockCylinderProcess": ("RACylinderProcess",),
     "MockCubeProcess": ("RACubeProcess",),
     "MockParticlesProcess": ("RAGridProcessElementItem", "RAProcessElementItem"),
+    "MockExportToolkit": ("RAExportToolkit",),
 }
 
 #: Methods that exist on a sci20/kraken20 base class the stubs only reference.

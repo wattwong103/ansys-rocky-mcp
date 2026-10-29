@@ -564,6 +564,29 @@ class MockSimulatorRun:
     def SetFixedTimestep(self, value: float, unit: str | None = None) -> None:
         """Set the fixed timestep (recorded but not used by the mock)."""
 
+    def GetAvailableStandardOutputProperties(self) -> dict[str, str]:
+        """Return the curves the solver can report.
+
+        Upstream this is a static method on the simulator run; the mock
+        returns the same mapping so a client can discover curve names
+        instead of guessing them.
+        """
+        return {
+            "Particles Count": "Number of particles in the domain",
+            "Particles Mass Flow In": "Mass flow rate entering the domain",
+            "Particles Mass Flow Out": "Mass flow rate leaving the domain",
+            "Total Mass": "Total particle mass in the domain",
+            "Kinetic Energy": "Kinetic energy of the particles",
+        }
+
+    def GetStandardOutputPropertiesData(self) -> dict:
+        """Return the standard output property configuration."""
+        return {}
+
+    def GetModulesOutputPropertiesData(self) -> dict:
+        """Return the module output property configuration."""
+        return {}
+
 
 class MockMotionFrame:
     """Stand-in for a Rocky motion frame."""
@@ -836,6 +859,124 @@ class MockCubeProcess(MockSelectionProcess):
         self._study: MockStudy | None = None
 
 
+class MockExportToolkit:
+    """Stand-in for the Rocky export toolkit.
+
+    Writes a small placeholder file so that export calls behave like the real
+    ones: the target path is created, and a header records what was asked
+    for.
+    """
+
+    def __init__(self, study: MockStudy) -> None:
+        """Initialize the toolkit bound to a study."""
+        self._study = study
+
+    def _write(self, path: str, kind: str, payload: dict[str, Any]) -> str:
+        target = Path(path)
+        if target.parent and str(target.parent) not in ("", "."):
+            target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(
+            json.dumps({"format": "ansys-rocky-mcp-mock", "kind": kind, **payload}, indent=2),
+            encoding="utf-8",
+        )
+        return str(target)
+
+    def ExportToSTL(
+        self,
+        stl_filename: str,
+        entities: Any,
+        time_to_export: Any = None,
+        output_unit: str | None = None,
+    ) -> None:
+        """Export the given entities to an STL file."""
+        self._write(
+            stl_filename,
+            "ExportToSTL",
+            {"entities": entities, "time": time_to_export, "unit": output_unit},
+        )
+
+    def ExportParticleToStl(
+        self,
+        stl_filename: str,
+        particle: Any,
+        time_to_export: Any = None,
+        output_unit: str | None = None,
+        target_size: float | None = None,
+        target_unit: str | None = None,
+    ) -> None:
+        """Export a particle shape to an STL file."""
+        self._write(
+            stl_filename,
+            "ExportParticleToStl",
+            {
+                "particle": getattr(particle, "GetName", lambda: str(particle))(),
+                "time": time_to_export,
+                "unit": output_unit,
+                "target_size": target_size,
+                "target_unit": target_unit,
+            },
+        )
+
+    def ExportGeometryLoads(
+        self,
+        csv_filename: str,
+        entities_to_export: Any,
+        timestep_to_export: Any = None,
+        apply_transformation: bool = True,
+        export_forces: bool = False,
+    ) -> None:
+        """Export the loads acting on the given entities to a CSV file."""
+        self._write(
+            csv_filename,
+            "ExportGeometryLoads",
+            {
+                "entities": entities_to_export,
+                "timestep": timestep_to_export,
+                "apply_transformation": apply_transformation,
+                "export_forces": export_forces,
+            },
+        )
+
+    def ExportGeometryLoadsMultiTime(
+        self,
+        csv_filename: str,
+        entities_to_export: Any,
+        timesteps_to_export: Any,
+        apply_transformation: bool = True,
+        export_forces: bool = False,
+        show_progress: bool = False,
+    ) -> None:
+        """Export loads over several time steps to a CSV file."""
+        self._write(
+            csv_filename,
+            "ExportGeometryLoadsMultiTime",
+            {
+                "entities": entities_to_export,
+                "timesteps": timesteps_to_export,
+                "apply_transformation": apply_transformation,
+                "export_forces": export_forces,
+            },
+        )
+
+    def ExportFEMForces(
+        self,
+        csv_filename: str,
+        entities_to_export: Any,
+        timestep_to_export: Any = None,
+        apply_transformation: bool = True,
+    ) -> None:
+        """Export FEM forces to a CSV file."""
+        self._write(
+            csv_filename,
+            "ExportFEMForces",
+            {
+                "entities": entities_to_export,
+                "timestep": timestep_to_export,
+                "apply_transformation": apply_transformation,
+            },
+        )
+
+
 class MockStudy:
     """Stand-in for a Rocky study, the container of a DEM simulation."""
 
@@ -959,9 +1100,9 @@ class MockStudy:
         """Return the particles output object."""
         return self._particles_process
 
-    def GetExportToolkit(self) -> Any:
-        """Return an export toolkit stub."""
-        raise NotImplementedError("The mock backend does not implement result export.")
+    def GetExportToolkit(self) -> MockExportToolkit:
+        """Return the export toolkit of the study."""
+        return MockExportToolkit(self)
 
     def GetElementNames(self, type_name: str | None = None) -> list[str]:
         """Return the names of the study elements."""

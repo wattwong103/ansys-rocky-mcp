@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from ansys_rocky_mcp.tools import (
+    export_tools,
     project_tools,
     results_tools,
     run_tools,
@@ -22,3 +23,4 @@ def register_all(mcp: Any) -> None:
     setup_tools.register(mcp)
     run_tools.register(mcp)
     results_tools.register(mcp)
+    export_tools.register(mcp)
