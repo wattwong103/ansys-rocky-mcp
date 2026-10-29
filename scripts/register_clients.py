@@ -27,6 +27,8 @@ DEFAULT_PYTHON = REPO_ROOT / ".venv" / "Scripts" / "python.exe"
 CLAUDE_DESKTOP = Path(os.path.expandvars(r"%APPDATA%\Claude\claude_desktop_config.json"))
 CODEX_CONFIG = Path(os.path.expandvars(r"%USERPROFILE%\.codex\config.toml"))
 CLAUDE_CODE_CONFIG = Path(os.path.expandvars(r"%USERPROFILE%\.claude.json"))
+CURSOR_SETTINGS = Path(os.path.expandvars(r"%APPDATA%\Cursor\User\settings.json"))
+MINIMAX_CONFIG = Path(os.path.expandvars(r"%USERPROFILE%\.minimax\mcp.json"))
 
 CODEX_SECTION = "mcp_servers.ansys-rocky"
 
@@ -46,6 +48,23 @@ def _python_command(python: Path) -> tuple[str, list[str]]:
     return str(python), ["-m", "ansys_rocky_mcp"]
 
 
+def claude_desktop_running() -> bool:
+    """Return whether the Claude Desktop application is currently running.
+
+    A running Claude Desktop rewrites its configuration file when it exits,
+    which drops any entry added while it is open.
+    """
+    if os.name != "nt":
+        return False
+    result = subprocess.run(
+        ["tasklist", "/FI", "IMAGENAME eq claude.exe", "/NH"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return "claude" in result.stdout.lower()
+
+
 def register_claude_desktop(python: Path, backend: str) -> bool:
     """Add the server to the Claude Desktop configuration."""
     if not CLAUDE_DESKTOP.exists():
@@ -63,6 +82,43 @@ def register_claude_desktop(python: Path, backend: str) -> bool:
         json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
     print(f"OK   Claude Desktop  {CLAUDE_DESKTOP}")
+    if claude_desktop_running():
+        print(
+            "     WARNING: Claude Desktop is running. It rewrites this file when it "
+            "exits and will drop this entry.\n"
+            "              Quit Claude Desktop, run this script again, then start it."
+        )
+    return True
+
+
+def register_cursor(python: Path, backend: str) -> bool:
+    """Add the server to the Cursor settings."""
+    if not CURSOR_SETTINGS.exists():
+        print(f"SKIP Cursor: {CURSOR_SETTINGS} not found")
+        return False
+
+    text = CURSOR_SETTINGS.read_text(encoding="utf-8")
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError:
+        # settings.json may be JSONC with comments; rewriting it would destroy
+        # them, so refuse rather than damage the file.
+        print(
+            "SKIP Cursor: settings.json contains comments, so it was left untouched. "
+            "Add the entry by hand."
+        )
+        return False
+
+    shutil.copy2(CURSOR_SETTINGS, CURSOR_SETTINGS.with_suffix(".json.bak"))
+    command, args = _python_command(python)
+    data.setdefault("mcpServers", {})["ansys-rocky"] = {
+        "command": command,
+        "args": [*args, "--backend", backend],
+    }
+    CURSOR_SETTINGS.write_text(
+        json.dumps(data, indent=4, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    print(f"OK   Cursor          {CURSOR_SETTINGS}")
     return True
 
 
@@ -153,6 +209,55 @@ def register_claude_code(python: Path, backend: str) -> bool:
     return True
 
 
+def verify() -> int:
+    """Report the registration state of every MCP client on this machine."""
+    print(f"{'client':<16}{'config':<12}state")
+    print("-" * 58)
+
+    def report(name: str, path: Path, reader: str) -> None:
+        if not path.exists():
+            print(f"{name:<16}{'-':<12}no config file")
+            return
+        try:
+            present = reader()
+        except Exception as exc:
+            print(f"{name:<16}{'-':<12}unreadable ({exc})")
+            return
+        state = "REGISTERED" if present else "MISSING"
+        print(f"{name:<16}{path.name:<12}{state}")
+
+    def json_reader(path: Path, section: str):
+        def read() -> bool:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            return "ansys-rocky" in data.get(section, {})
+
+        return read
+
+    report("Claude Code", CLAUDE_CODE_CONFIG, json_reader(CLAUDE_CODE_CONFIG, "mcpServers"))
+    report("Claude Desktop", CLAUDE_DESKTOP, json_reader(CLAUDE_DESKTOP, "mcpServers"))
+    report("Cursor", CURSOR_SETTINGS, json_reader(CURSOR_SETTINGS, "mcpServers"))
+    report("MiniMax Code", MINIMAX_CONFIG, json_reader(MINIMAX_CONFIG, "mcpServers"))
+
+    if CODEX_CONFIG.exists():
+        try:
+            import tomllib
+
+            data = tomllib.loads(CODEX_CONFIG.read_text(encoding="utf-8"))
+            state = "REGISTERED" if "ansys-rocky" in data.get("mcp_servers", {}) else "MISSING"
+        except Exception as exc:
+            state = f"unreadable ({exc})"
+        print(f"{'Codex':<16}{CODEX_CONFIG.name:<12}{state}")
+    else:
+        print(f"{'Codex':<16}{'-':<12}no config file")
+
+    if claude_desktop_running():
+        print(
+            "\nClaude Desktop is running. It rewrites its configuration on exit and "
+            "will drop the entry;\nquit it and run this script again to make it stick."
+        )
+    return 0
+
+
 def main() -> int:
     """Register the server with every MCP client found on this machine."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -167,7 +272,15 @@ def main() -> int:
         default=str(DEFAULT_PYTHON),
         help="Python interpreter that runs the MCP server.",
     )
+    parser.add_argument(
+        "--verify",
+        action="store_true",
+        help="Only report the registration state of every client.",
+    )
     options = parser.parse_args()
+
+    if options.verify:
+        return verify()
 
     python = Path(options.python)
     if not python.exists():
@@ -177,11 +290,13 @@ def main() -> int:
     print(f"Registering ansys-rocky (backend={options.backend}, python={python})")
     register_claude_code(python, options.backend)
     register_claude_desktop(python, options.backend)
+    register_cursor(python, options.backend)
     register_codex(python, options.backend)
     print(
         "\nMiniMax Code is managed by its own runtime; ask the assistant to "
         "register the server, or edit ~/.minimax/mcp.json."
     )
+    print("\nRun with --verify to confirm the state of every client.")
     return 0
 
 

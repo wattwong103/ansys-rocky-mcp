@@ -22,19 +22,21 @@ Swap `--backend mock` for `--backend auto` once Ansys Rocky 2024 R2+ is installe
 ## Quick registration
 
 The repository ships an idempotent script that registers the server with Claude Code,
-Claude Desktop and Codex, backing up each configuration file first:
+Claude Desktop, Cursor and Codex, backing up each configuration file first:
 
 ```bash
 N:\ansys-rocky-mcp\.venv\Scripts\python.exe N:\ansys-rocky-mcp\scripts\register_clients.py
 ```
 
 Add `--backend auto` to point the clients at a real Ansys Rocky installation instead of
-the built-in simulator.
+the built-in simulator, and `--verify` to print the registration state of every client
+without changing anything.
 
 > **Claude Desktop caveat:** the running Claude Desktop application rewrites
 > `claude_desktop_config.json` when it exits, which drops any entry added while it is
 > open. **Close Claude Desktop first**, then run the script (or paste the JSON block
-> below by hand), then start it again.
+> below by hand), then start it again. The script detects a running Claude Desktop and
+> warns about this.
 
 ---
 

@@ -146,16 +146,21 @@ startup_timeout_sec = 90
 
 ### Registering in one command
 
-`scripts/register_clients.py` applies the Claude Code, Claude Desktop and Codex
+`scripts/register_clients.py` applies the Claude Code, Claude Desktop, Cursor and Codex
 configuration for you — idempotently, with a backup of each file:
 
 ```bash
 .venv/Scripts/python.exe scripts/register_clients.py --backend mock
+.venv/Scripts/python.exe scripts/register_clients.py --verify
 ```
+
+`--verify` prints the registration state of every client, so the claim is checkable
+rather than asserted. MiniMax Code is managed by its own runtime; ask the assistant to
+register the server, or edit `~/.minimax/mcp.json`.
 
 > **Claude Desktop:** the running application rewrites its configuration file when it
 > exits, which drops any entry added while it is open. Close Claude Desktop before
-> running the script, then start it again.
+> running the script, then start it again. The script warns when it detects this.
 
 ---
 
@@ -309,7 +314,7 @@ the server running as a subprocess.
 | Script | Purpose |
 |---|---|
 | `scripts/audit_api_calls.py` | Cross-checks every Rocky API call in `tools/` against the upstream `ansys/pyrocky` type stubs. Exits non-zero on an unknown method. Needs network access for the first run. |
-| `scripts/register_clients.py` | Registers the server with Claude Code, Claude Desktop and Codex. Idempotent; backs up each config file first. |
+| `scripts/register_clients.py` | Registers the server with Claude Code, Claude Desktop, Cursor and Codex. Idempotent; backs up each config file first; `--verify` reports the state of every client. |
 
 ```bash
 .venv/Scripts/python.exe scripts/audit_api_calls.py
