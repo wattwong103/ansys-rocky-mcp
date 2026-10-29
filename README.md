@@ -29,7 +29,7 @@ Rocky study, run it, and read the results.
 |---|---|
 | **Tools** | 25 (session, project, setup, run control, results, Python escape hatch) |
 | **Transport** | `stdio` (default) and `http` |
-| **Verified** | Full workflow end-to-end over a real MCP stdio handshake, 44 automated tests |
+| **Verified** | Full workflow end-to-end over a real MCP stdio handshake, 68 automated tests |
 | **Requires** | Python ≥ 3.12, `ansys-common-mcp`, `ansys-rocky-core` |
 | **Real solver** | Needs a locally installed + licensed **Ansys Rocky 2024 R2 or newer** |
 
@@ -320,6 +320,13 @@ the server running as a subprocess.
 .venv/Scripts/python.exe scripts/audit_api_calls.py
 .venv/Scripts/python.exe scripts/register_clients.py --backend mock
 ```
+
+`data/rocky_api_methods.json` is the committed index of the upstream Rocky API
+(1703 method names across 141 classes), generated from the `ansys/pyrocky` stubs.
+`tests/test_api_surface.py` uses it to assert that every Rocky call exists
+upstream **and that each mock class only exposes methods its upstream
+counterpart has** — the check that catches a mock masking an invalid call. It
+runs offline, in well under a second.
 
 The audit script exists because the mock backend can hide a call that does not exist in
 the real Rocky API. The mock deliberately does **not** expose methods the real API lacks,

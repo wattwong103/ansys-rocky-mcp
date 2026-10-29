@@ -676,14 +676,6 @@ class MockSelectionProcess(_VectorMixin):
         factor = _LENGTH_TO_M.get(unit or "m", 1.0)
         self._size = (x * factor, y * factor, z * factor)
 
-    def SetFinalAngle(self, value: float, unit: str | None = None) -> None:
-        """Set the final angle of the selection."""
-        self._final_angle = float(value)
-
-    def GetFinalAngle(self, unit: str | None = None) -> float:
-        """Return the final angle of the selection."""
-        return self._final_angle
-
     def SetRotation(self, x: float, y: float, z: float, unit: str | None = None) -> None:
         """Set the rotation of the selection."""
         self._rotation = (x, y, z)
@@ -814,12 +806,25 @@ class MockUserProcessCollection:
 
 
 class MockCylinderProcess(MockSelectionProcess):
-    """Stand-in for a Rocky cylinder selection process."""
+    """Stand-in for a Rocky cylinder selection process.
+
+    Only cylinders carry a final angle upstream: ``RACylinderProcess`` gets
+    ``GetFinalAngle``/``SetFinalAngle`` from the cylinder mixin, while
+    ``RACubeProcess`` does not have them.
+    """
 
     def __init__(self, name: str) -> None:
         """Initialize the cylinder selection."""
         super().__init__(name)
         self._study: MockStudy | None = None
+
+    def SetFinalAngle(self, value: float, unit: str | None = None) -> None:
+        """Set the final angle of the cylinder."""
+        self._final_angle = float(value)
+
+    def GetFinalAngle(self, unit: str | None = None) -> float:
+        """Return the final angle of the cylinder."""
+        return self._final_angle
 
 
 class MockCubeProcess(MockSelectionProcess):

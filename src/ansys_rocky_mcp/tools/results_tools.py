@@ -198,6 +198,12 @@ async def rocky_create_selection(
     except Exception as exc:
         raise ToolError(f"Could not create the selection: {exc}") from exc
 
+    if final_angle is not None and kind != "cylinder":
+        raise ToolError(
+            "'final_angle' applies to cylinder selections only. A Rocky cube "
+            "selection has no final angle."
+        )
+
     try:
         if size is not None:
             values = list(size)

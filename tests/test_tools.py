@@ -106,6 +106,23 @@ async def test_selection_process_filters_results(study: Client) -> None:
     assert selection.data["name"] in processes.data["processes"]
 
 
+async def test_final_angle_is_rejected_for_cube_selections(study: Client) -> None:
+    """A cube selection has no final angle, so the tool refuses one."""
+    with pytest.raises(ToolError, match="cylinder selections only"):
+        await study.call_tool(
+            "rocky_create_selection", {"kind": "cube", "size": [1.0, 1.0, 1.0], "final_angle": 90}
+        )
+
+
+async def test_final_angle_is_accepted_for_cylinder_selections(study: Client) -> None:
+    """A cylinder selection accepts a final angle."""
+    result = await study.call_tool(
+        "rocky_create_selection",
+        {"kind": "cylinder", "size": [1.0, 1.0, 1.0], "final_angle": 180},
+    )
+    assert result.data["kind"] == "cylinder"
+
+
 async def test_domain_and_solver_settings_are_applied(study: Client) -> None:
     """Domain and solver settings are visible in the study description."""
     await study.call_tool(
