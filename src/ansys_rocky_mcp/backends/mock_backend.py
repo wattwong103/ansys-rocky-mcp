@@ -20,6 +20,17 @@ from pathlib import Path
 from typing import Any
 
 from ansys_rocky_mcp.backends.base import BackendStatus, RockyBackend
+from ansys_rocky_mcp.backends.mock_entities import (
+    MockConveyor,
+    MockInletsOutletsCollection,
+    MockMaterialCollection,
+    MockMaterialsInteractionCollection,
+    MockParticleCollection,
+    MockParticleInletPropertiesList,
+    MockPhysics,
+    MockSizeDistributionList,
+    MockTimeSet,
+)
 
 __all__ = ["MockBackend", "MockRockyApplication"]
 
@@ -125,10 +136,38 @@ class MockGridFunction:
         """Initialize the grid function bound to a study."""
         self._study = study
         self._name = name
+        self._array_cache: dict[float, Any] = {}
 
     def GetName(self) -> str:
         """Return the grid function name."""
         return self._name
+
+    def GetArray(self, time_step: Any = "current", **kwargs: Any) -> Any:
+        """Return the per-particle values of the grid function.
+
+        The upstream grid function returns a NumPy array with one row per
+        particle, which is what the Rocky export scripts write to CSV. The
+        result is cached per time step because the export scripts read it
+        once per particle.
+        """
+        import numpy as np
+
+        time = self._study._resolve_time(time_step)
+        cache_key = round(time, 9)
+        cached = self._array_cache.get(cache_key)
+        if cached is not None:
+            return cached
+
+        count = int(self._study._particle_count(time))
+        maximum = self._value(time, "max")
+        minimum = self._value(time, "min")
+        rows = []
+        for index in range(count):
+            fraction = 0.5 + 0.5 * math.sin(index * 0.7 + time)
+            rows.append([minimum + (maximum - minimum) * fraction])
+        array = np.array(rows, dtype=float) if rows else np.zeros((0, 1))
+        self._array_cache[cache_key] = array
+        return array
 
     def _value(self, time_step: Any, kind: str) -> float:
         time = self._study._resolve_time(time_step)
@@ -170,6 +209,7 @@ class MockParticlesProcess:
     def __init__(self, study: MockStudy) -> None:
         """Initialize the process bound to a study."""
         self._study = study
+        self._grid_functions: dict[str, MockGridFunction] = {}
 
     def GetNumpyCurve(self, curve_name: str, unit: str | None = None) -> tuple[Any, Any]:
         """Return ``(times, values)`` for a named curve."""
@@ -196,8 +236,16 @@ class MockParticlesProcess:
         simulation_name: str | None = None,
         translated: bool = False,
     ) -> MockGridFunction:
-        """Return a grid function object."""
-        return MockGridFunction(self._study, grid_function_name)
+        """Return a grid function object.
+
+        The same object is returned for the same name, mirroring the upstream
+        behaviour where the object is a proxy to a shared model.
+        """
+        grid_function = self._grid_functions.get(grid_function_name)
+        if grid_function is None:
+            grid_function = MockGridFunction(self._study, grid_function_name)
+            self._grid_functions[grid_function_name] = grid_function
+        return grid_function
 
     def GetGridFunctionNames(
         self, translated: bool = False, context: str | None = None
@@ -210,6 +258,10 @@ class MockParticlesProcess:
         time = self._study._resolve_time(time_step)
         return int(self._study._particle_count(time))
 
+    def GetNumberOfNodes(self, time_step: Any = "current") -> int:
+        """Return the number of particles at a time step."""
+        return self.GetNumberOfParticles(time_step)
+
 
 class MockParticle:
     """Stand-in for a Rocky particle definition."""
@@ -220,6 +272,16 @@ class MockParticle:
         self._shape = "sphere"
         self._size_type = "sieve"
         self._minimum_size = DEFAULT_SIEVE_SIZE
+        self._material: Any = None
+        self._rolling_resistance = 0.0
+        self._number_of_corners = 0
+        self._horizontal_aspect_ratio = 1.0
+        self._vertical_aspect_ratio = 1.0
+        self._enable_random_angle = False
+        self._random_angles_half_range = (0.0, 0.0, 0.0)
+        self._size_distribution = MockSizeDistributionList()
+        self._internal_friction = 0.5
+        self._restitution = 0.2
 
     def GetName(self) -> str:
         """Return the particle name."""
@@ -241,6 +303,10 @@ class MockParticle:
         """Set the particle shape."""
         self._shape = value
 
+    def GetValidShapeValues(self) -> list[str]:
+        """Return the supported particle shapes."""
+        return ["sphere", "sphero_cylinder", "polyhedron", "cylinder", "truncated_cone"]
+
     def GetSizeType(self) -> str:
         """Return the particle size type."""
         return self._size_type
@@ -248,6 +314,10 @@ class MockParticle:
     def SetSizeType(self, value: str) -> None:
         """Set the particle size type."""
         self._size_type = value
+
+    def GetValidSizeTypeValues(self) -> list[str]:
+        """Return the supported particle size types."""
+        return ["sieve", "equivalent_diameter", "custom"]
 
     def GetMinimumSize(self, unit: str | None = None) -> float:
         """Return the sieve size in the requested unit."""
@@ -258,18 +328,111 @@ class MockParticle:
         """Set the sieve size."""
         self._minimum_size = _length_to_m(value, unit)
 
+    def GetMaterial(self) -> Any:
+        """Return the material assigned to the particle."""
+        return self._material
+
+    def SetMaterial(self, value: Any) -> None:
+        """Assign a material to the particle."""
+        self._material = value
+
+    def GetRollingResistance(self) -> float:
+        """Return the rolling resistance."""
+        return self._rolling_resistance
+
+    def SetRollingResistance(self, value: float) -> None:
+        """Set the rolling resistance."""
+        self._rolling_resistance = float(value)
+
+    def GetNumberOfCorners(self) -> int:
+        """Return the number of corners of a polyhedron."""
+        return self._number_of_corners
+
+    def SetNumberOfCorners(self, value: int) -> None:
+        """Set the number of corners of a polyhedron."""
+        self._number_of_corners = int(value)
+
+    def GetHorizontalAspectRatio(self) -> float:
+        """Return the horizontal aspect ratio."""
+        return self._horizontal_aspect_ratio
+
+    def SetHorizontalAspectRatio(self, value: float) -> None:
+        """Set the horizontal aspect ratio."""
+        self._horizontal_aspect_ratio = float(value)
+
+    def GetVerticalAspectRatio(self) -> float:
+        """Return the vertical aspect ratio."""
+        return self._vertical_aspect_ratio
+
+    def SetVerticalAspectRatio(self, value: float) -> None:
+        """Set the vertical aspect ratio."""
+        self._vertical_aspect_ratio = float(value)
+
+    def GetEnableRandomAngle(self) -> bool:
+        """Return whether random orientation angles are enabled."""
+        return self._enable_random_angle
+
+    def SetEnableRandomAngle(self, value: bool) -> None:
+        """Enable or disable random orientation angles."""
+        self._enable_random_angle = bool(value)
+
+    def EnableRandomOrientation(self) -> None:
+        """Enable random orientation angles."""
+        self._enable_random_angle = True
+
+    def DisableRandomOrientation(self) -> None:
+        """Disable random orientation angles."""
+        self._enable_random_angle = False
+
+    def GetRandomAnglesHalfRange(self, unit: str | None = None) -> list[float]:
+        """Return the random angle half range."""
+        return list(self._random_angles_half_range)
+
+    def SetRandomAnglesHalfRange(self, values: Any, unit: str | None = None) -> None:
+        """Set the random angle half range."""
+        self._random_angles_half_range = _as_sequence(values)
+
+    def GetSizeDistributionList(self) -> MockSizeDistributionList:
+        """Return the size distribution list of the particle."""
+        return self._size_distribution
+
+    def GetInternalFriction(self) -> float:
+        """Return the internal friction of the particle."""
+        return self._internal_friction
+
+    def SetInternalFriction(self, value: float) -> None:
+        """Set the internal friction of the particle."""
+        self._internal_friction = float(value)
+
 
 class MockParticleInletProperties:
     """Stand-in for a particle inlet property set."""
 
-    def __init__(self, particle: MockParticle) -> None:
+    def __init__(self, particle: MockParticle | None = None) -> None:
         """Initialize the properties for a particle."""
         self._particle = particle
         self._mass_flow_tph = 0.0
+        self._temperature = 20.0
 
-    def GetParticle(self) -> MockParticle:
+    def GetParticle(self) -> MockParticle | None:
         """Return the particle bound to these properties."""
         return self._particle
+
+    def SetParticle(self, value: Any) -> None:
+        """Bind a particle to these properties."""
+        self._particle = value
+
+    def GetAvailableParticles(self) -> list[str]:
+        """Return the particles that can be bound to these properties."""
+        return []
+
+    def GetTemperature(self, unit: str | None = None) -> float:
+        """Return the inlet temperature."""
+        return self._temperature
+
+    def SetTemperature(self, value: float, unit: str | None = None) -> None:
+        """Set the inlet temperature."""
+        self._temperature = float(value)
 
     def GetMassFlowRate(self, unit: str | None = None) -> float:
         """Return the mass flow rate in the requested unit."""
@@ -289,13 +452,20 @@ class MockParticleInletProperties:
 class MockParticleInlet:
     """Stand-in for a Rocky particle inlet."""
 
-    def __init__(self, entry_point: Any, particle: MockParticle) -> None:
+    def __init__(self, entry_point: Any = None, particle: MockParticle | None = None) -> None:
         """Initialize the inlet."""
         self._entry_point = entry_point
         self._particle = particle
         self._name = "Particle Inlet"
-        self._properties = MockParticleInletProperties(particle)
+        self._properties = MockParticleInletPropertiesList()
+        if particle is not None:
+            entry = self._properties.New()
+            entry.SetParticle(particle)
         self._injection_duration = 0.0
+        self._start_time = 0.0
+        self._stop_time = 0.0
+        self._use_target_normal_velocity = False
+        self._target_normal_velocity = 0.0
 
     def GetName(self) -> str:
         """Return the inlet name."""
@@ -313,12 +483,57 @@ class MockParticleInlet:
         """Return the entry point (surface) of the inlet."""
         return self._entry_point
 
+    def SetEntryPoint(self, value: Any) -> None:
+        """Set the entry point (surface) of the inlet."""
+        self._entry_point = value
+
     def GetParticle(self) -> MockParticle:
         """Return the particle fed by the inlet."""
         return self._particle
 
-    def GetInputPropertiesList(self) -> list[MockParticleInletProperties]:
+    def GetStartTime(self, unit: str | None = None) -> float:
+        """Return the start time of the injection."""
+        return self._start_time
+
+    def SetStartTime(self, value: float, unit: str | None = None) -> None:
+        """Set the start time of the injection."""
+        self._start_time = float(value)
+
+    def GetStopTime(self, unit: str | None = None) -> float:
+        """Return the stop time of the injection."""
+        return self._stop_time
+
+    def SetStopTime(self, value: float, unit: str | None = None) -> None:
+        """Set the stop time of the injection."""
+        self._stop_time = float(value)
+
+    def GetUseTargetNormalVelocity(self) -> bool:
+        """Return whether a target normal velocity is applied."""
+        return self._use_target_normal_velocity
+
+    def SetUseTargetNormalVelocity(self, value: bool) -> None:
+        """Enable or disable the target normal velocity."""
+        self._use_target_normal_velocity = bool(value)
+
+    def EnableUseTargetNormalVelocity(self) -> None:
+        """Enable the target normal velocity."""
+        self._use_target_normal_velocity = True
+
+    def DisableUseTargetNormalVelocity(self) -> None:
+        """Disable the target normal velocity."""
+        self._use_target_normal_velocity = False
+
+    def GetTargetNormalVelocity(self, unit: str | None = None) -> float:
+        """Return the target normal velocity."""
+        return self._target_normal_velocity
+
+    def SetTargetNormalVelocity(self, value: float, unit: str | None = None) -> None:
+        """Set the target normal velocity."""
+        self._target_normal_velocity = float(value)
+
+    def GetInputPropertiesList(self) -> MockParticleInletPropertiesList:
         """Return the inlet property list."""
+        return self._properties
         return [self._properties]
 
     def GetInjectionDuration(self, unit: str | None = None) -> float:
@@ -367,6 +582,7 @@ class MockSurface(_VectorMixin):
         self._min_radius = 0.0
         self._length = 1.0
         self._width = 1.0
+        self._orientation = (0.0, 0.0, 0.0)
 
     def GetName(self) -> str:
         """Return the surface name."""
@@ -416,6 +632,22 @@ class MockSurface(_VectorMixin):
         """Set the width of a rectangular surface."""
         self._width = _length_to_m(value, unit)
 
+    def GetOrientation(self) -> list[float]:
+        """Return the orientation angles of the surface."""
+        return list(self._orientation)
+
+    def SetOrientation(self, values: Any) -> None:
+        """Set the orientation angles of the surface."""
+        self._orientation = _as_sequence(values)
+
+    def SetOrientationFromAngles(self, angles: Any) -> None:
+        """Set the orientation from three angles."""
+        self._orientation = _as_sequence(angles)
+
+    def GetOrientationFromAngles(self) -> list[float]:
+        """Return the orientation angles."""
+        return list(self._orientation)
+
 
 class MockWall:
     """Stand-in for an imported Rocky wall."""
@@ -424,10 +656,20 @@ class MockWall:
         """Initialize the wall."""
         self._filename = filename
         self._name = name
+        self._boundary_mass = 0.0
+        self._translation = (0.0, 0.0, 0.0)
+        self._material = "Default Boundary"
+        self._temperature = 20.0
+        self._thermal_boundary_condition_type = "prescribed_temperature"
+        self._orientation = (0.0, 0.0, 0.0)
 
     def GetName(self) -> str:
         """Return the wall name."""
         return self._name
+
+    def SetName(self, value: str) -> None:
+        """Set the wall name."""
+        self._name = value
 
     def GetClassName(self) -> str:
         """Return the Rocky class name of the wall."""
@@ -436,6 +678,68 @@ class MockWall:
     def GetFilename(self) -> str:
         """Return the source file of the wall."""
         return self._filename
+
+    def GetBoundaryMass(self, unit: str | None = None) -> float:
+        """Return the boundary mass."""
+        return self._boundary_mass
+
+    def SetBoundaryMass(self, value: float, unit: str | None = None) -> None:
+        """Set the boundary mass."""
+        self._boundary_mass = float(value)
+
+    def GetTranslation(self, unit: str | None = None) -> list[float]:
+        """Return the translation of the wall."""
+        factor = 1.0 / _LENGTH_TO_M.get(unit or "m", 1.0)
+        return [value * factor for value in self._translation]
+
+    def SetTranslation(self, values: Any, unit: str | None = None) -> None:
+        """Set the translation of the wall."""
+        factor = _LENGTH_TO_M.get(unit or "m", 1.0)
+        self._translation = tuple(value * factor for value in _as_sequence(values))
+
+    def GetMaterial(self) -> Any:
+        """Return the material assigned to the wall."""
+        return self._material
+
+    def SetMaterial(self, value: Any) -> None:
+        """Assign a material to the wall."""
+        self._material = value
+
+    def GetTemperature(self, unit: str | None = None) -> float:
+        """Return the wall temperature."""
+        return self._temperature
+
+    def SetTemperature(self, value: float, unit: str | None = None) -> None:
+        """Set the wall temperature."""
+        self._temperature = float(value)
+
+    def GetThermalBoundaryConditionType(self) -> str:
+        """Return the thermal boundary condition type."""
+        return self._thermal_boundary_condition_type
+
+    def SetThermalBoundaryConditionType(self, value: str) -> None:
+        """Set the thermal boundary condition type."""
+        self._thermal_boundary_condition_type = value
+
+    def GetValidThermalBoundaryConditionTypeValues(self) -> list[str]:
+        """Return the supported thermal boundary condition types."""
+        return ["prescribed_temperature", "adiabatic", "heat_transfer"]
+
+    def GetOrientation(self) -> list[float]:
+        """Return the orientation angles of the wall."""
+        return list(self._orientation)
+
+    def SetOrientation(self, values: Any) -> None:
+        """Set the orientation angles of the wall."""
+        self._orientation = _as_sequence(values)
+
+    def SetOrientationFromAngles(self, angles: Any) -> None:
+        """Set the orientation from three angles."""
+        self._orientation = _as_sequence(angles)
+
+    def GetOrientationFromAngles(self) -> list[float]:
+        """Return the orientation angles."""
+        return list(self._orientation)
 
 
 class MockDomainSettings:
@@ -447,6 +751,8 @@ class MockDomainSettings:
         self._min = (-DEFAULT_DOMAIN_LENGTH / 2.0, -1.0, -1.0)
         self._max = (DEFAULT_DOMAIN_LENGTH / 2.0, 1.0, 1.0)
         self._domain_type = "rectangular"
+        self._periodic_directions = "none"
+        self._periodic_at_geometry_limits = False
 
     def GetUseBoundaryLimits(self) -> bool:
         """Return whether boundary limits are used."""
@@ -496,6 +802,54 @@ class MockDomainSettings:
         """Set the domain type."""
         self._domain_type = value
 
+    def GetCartesianPeriodicDirections(self) -> str:
+        """Return the periodic directions."""
+        return self._periodic_directions
+
+    def SetCartesianPeriodicDirections(self, value: str) -> None:
+        """Set the periodic directions."""
+        self._periodic_directions = value
+
+    def GetValidCartesianPeriodicDirectionsValues(self) -> list[str]:
+        """Return the supported periodic directions."""
+        return ["none", "X", "Y", "Z", "XY", "XZ", "YZ", "XYZ"]
+
+    def GetPeriodicAtGeometryLimits(self) -> bool:
+        """Return whether the periodicity follows the geometry limits."""
+        return self._periodic_at_geometry_limits
+
+    def SetPeriodicAtGeometryLimits(self, value: bool) -> None:
+        """Set whether the periodicity follows the geometry limits."""
+        self._periodic_at_geometry_limits = bool(value)
+
+    def EnablePeriodicAtGeometryLimits(self) -> None:
+        """Make the periodicity follow the geometry limits."""
+        self._periodic_at_geometry_limits = True
+
+    def DisablePeriodicAtGeometryLimits(self) -> None:
+        """Stop the periodicity from following the geometry limits."""
+        self._periodic_at_geometry_limits = False
+
+    def GetPeriodicLimitsMinCoordinates(self, unit: str | None = None) -> list[float]:
+        """Return the minimum periodic coordinates."""
+        factor = 1.0 / _LENGTH_TO_M.get(unit or "m", 1.0)
+        return [value * factor for value in self._min]
+
+    def SetPeriodicLimitsMinCoordinates(self, values: Any, unit: str | None = None) -> None:
+        """Set the minimum periodic coordinates."""
+        factor = _LENGTH_TO_M.get(unit or "m", 1.0)
+        self._min = tuple(value * factor for value in _as_sequence(values))
+
+    def GetPeriodicLimitsMaxCoordinates(self, unit: str | None = None) -> list[float]:
+        """Return the maximum periodic coordinates."""
+        factor = 1.0 / _LENGTH_TO_M.get(unit or "m", 1.0)
+        return [value * factor for value in self._max]
+
+    def SetPeriodicLimitsMaxCoordinates(self, values: Any, unit: str | None = None) -> None:
+        """Set the maximum periodic coordinates."""
+        factor = _LENGTH_TO_M.get(unit or "m", 1.0)
+        self._max = tuple(value * factor for value in _as_sequence(values))
+
 
 class MockSimulatorRun:
     """Stand-in for the Rocky solver / simulator run object."""
@@ -507,6 +861,8 @@ class MockSimulatorRun:
         self._processors = 1
         self._execution_mode = "parallel"
         self._gpu = 0
+        self._simulation_target = "CPU"
+        self._use_compressed_files = False
 
     def GetSimulationDuration(self, unit: str | None = None) -> float:
         """Return the simulation duration."""
@@ -548,6 +904,22 @@ class MockSimulatorRun:
     def GetValidExecutionModeValues(self) -> list[str]:
         """Return the supported execution modes."""
         return ["parallel", "serial"]
+
+    def GetSimulationTarget(self) -> str:
+        """Return the simulation target."""
+        return self._simulation_target
+
+    def SetSimulationTarget(self, value: str) -> None:
+        """Set the simulation target."""
+        self._simulation_target = value
+
+    def GetUseCompressedFiles(self) -> bool:
+        """Return whether compressed result files are used."""
+        return self._use_compressed_files
+
+    def SetUseCompressedFiles(self, value: bool) -> None:
+        """Enable or disable compressed result files."""
+        self._use_compressed_files = bool(value)
 
     def GetTargetGpu(self) -> int:
         """Return the target GPU index."""
@@ -595,6 +967,26 @@ class MockMotionFrame:
         """Initialize the frame."""
         self._motions: list[dict[str, Any]] = []
         self._applied_to: list[str] = []
+        self._name = "Motion Frame"
+        self._relative_position = (0.0, 0.0, 0.0)
+
+    def GetName(self) -> str:
+        """Return the motion frame name."""
+        return self._name
+
+    def SetName(self, value: str) -> None:
+        """Set the motion frame name."""
+        self._name = value
+
+    def GetRelativePosition(self, unit: str | None = None) -> list[float]:
+        """Return the relative position of the frame."""
+        factor = 1.0 / _LENGTH_TO_M.get(unit or "m", 1.0)
+        return [value * factor for value in self._relative_position]
+
+    def SetRelativePosition(self, values: Any, unit: str | None = None) -> None:
+        """Set the relative position of the frame."""
+        factor = _LENGTH_TO_M.get(unit or "m", 1.0)
+        self._relative_position = tuple(value * factor for value in _as_sequence(values))
 
     def AddRotationMotion(
         self,
@@ -994,6 +1386,13 @@ class MockStudy:
         self._motion_source = MockMotionFrameSource()
         self._processes = MockUserProcessCollection(self)
         self._particles_process = MockParticlesProcess(self)
+        self._physics = MockPhysics()
+        self._materials = MockMaterialCollection()
+        self._particle_collection = MockParticleCollection()
+        self._inlets_outlets = MockInletsOutletsCollection()
+        self._conveyors: list[MockConveyor] = []
+        self._description = ""
+        self._customer_name = ""
 
         self._simulating = False
         self._elapsed = 0.0
@@ -1099,6 +1498,65 @@ class MockStudy:
     def GetParticles(self) -> MockParticlesProcess:
         """Return the particles output object."""
         return self._particles_process
+
+    def GetPhysics(self) -> MockPhysics:
+        """Return the physics settings of the study."""
+        return self._physics
+
+    def GetMaterialCollection(self) -> MockMaterialCollection:
+        """Return the material collection of the study."""
+        return self._materials
+
+    def GetMaterialsInteractionCollection(self) -> MockMaterialsInteractionCollection:
+        """Return the materials interaction collection of the study."""
+        return self._materials.GetMaterialsInteractionCollection()
+
+    def GetParticleCollection(self) -> MockParticleCollection:
+        """Return the particle collection of the study."""
+        return self._particle_collection
+
+    def GetInletsOutletsCollection(self) -> MockInletsOutletsCollection:
+        """Return the inlets and outlets collection of the study."""
+        return self._inlets_outlets
+
+    def GetGeometry(self, geometry_name: str) -> MockWall | None:
+        """Return a geometry (wall) by name."""
+        for wall in self._walls:
+            if wall.GetName() == geometry_name:
+                return wall
+        return None
+
+    def CreateReceivingConveyor(self) -> MockConveyor:
+        """Create a receiving conveyor."""
+        conveyor = MockConveyor("receiving")
+        self._conveyors.append(conveyor)
+        return conveyor
+
+    def CreateFeedConveyor(self) -> MockConveyor:
+        """Create a feed conveyor."""
+        conveyor = MockConveyor("feed")
+        self._conveyors.append(conveyor)
+        return conveyor
+
+    def SetName(self, value: str) -> None:
+        """Set the study name."""
+        self._name = value
+
+    def GetDescription(self) -> str:
+        """Return the study description."""
+        return self._description
+
+    def SetDescription(self, value: str) -> None:
+        """Set the study description."""
+        self._description = value
+
+    def GetCustomerName(self) -> str:
+        """Return the customer name of the study."""
+        return self._customer_name
+
+    def SetCustomerName(self, value: str) -> None:
+        """Set the customer name of the study."""
+        self._customer_name = value
 
     def GetExportToolkit(self) -> MockExportToolkit:
         """Return the export toolkit of the study."""
@@ -1221,11 +1679,11 @@ class MockStudy:
         """Reset the simulation status."""
         self._progress = 0.0
 
-    def GetTimeSet(self) -> list[float]:
+    def GetTimeSet(self) -> MockTimeSet:
         """Return the computed time set."""
         if self._has_results or self._simulating:
-            return self._computed_time_set()
-        return self._planned_time_set()
+            return MockTimeSet(self._computed_time_set())
+        return MockTimeSet(self._planned_time_set())
 
     def UpdateTimeSet(self) -> None:
         """Update the time set (no-op in the mock)."""

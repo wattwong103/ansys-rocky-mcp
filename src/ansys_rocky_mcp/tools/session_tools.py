@@ -9,6 +9,7 @@ from fastmcp.exceptions import ToolError
 
 from ansys_rocky_mcp.backends.base import RockyUnavailableError
 from ansys_rocky_mcp.tools._common import envelope, get_session
+from ansys_rocky_mcp.toolsets import SET_SESSION
 
 __all__ = ["register"]
 
@@ -82,6 +83,6 @@ async def rocky_disconnect(ctx: Context) -> dict[str, Any]:
 
 def register(mcp: Any) -> None:
     """Register the session tools on the MCP server."""
-    mcp.tool()(rocky_status)
-    mcp.tool()(rocky_connect)
-    mcp.tool()(rocky_disconnect)
+    mcp.tool(tags={SET_SESSION})(rocky_status)
+    mcp.tool(tags={SET_SESSION})(rocky_connect)
+    mcp.tool(tags={SET_SESSION})(rocky_disconnect)

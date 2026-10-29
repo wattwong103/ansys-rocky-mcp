@@ -10,7 +10,7 @@ and is built on :mod:`ansys.common.mcp`.
 
 from __future__ import annotations
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 from ansys_rocky_mcp.server import INSTRUCTIONS, RockyMCP
 

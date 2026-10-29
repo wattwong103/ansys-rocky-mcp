@@ -22,6 +22,8 @@ CATEGORIES = (
     "wall",
     "selection",
     "motion",
+    "material",
+    "conveyor",
 )
 
 

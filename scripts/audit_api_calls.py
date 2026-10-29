@@ -22,11 +22,20 @@ SRC = ROOT / "src" / "ansys_rocky_mcp"
 CACHE = ROOT / ".apiref"
 INDEX = ROOT / "data" / "rocky_api_methods.json"
 
-# Methods inherited from the kraken20 / sci20 base classes. The stubs do not
-# declare them but they exist at runtime.
+# Methods that exist at runtime but are not declared in the stubs. They come
+# from base classes the stubs only reference (kraken20 ``KAGrid``, sci20
+# ``ITimeStep``) or from the Rocky script engine's application object. The
+# official Rocky scripts in ansys/rocky-modules-scripts call every one of
+# them, so they are part of the real API surface.
 INHERITED = {
-    "GetNumpyCurve",
+    # kraken20 KAGrid: grid function arrays and per-particle counts.
+    "GetArray",
+    "GetNumberOfNodes",
+    # sci20 time step interface: the time set values.
+    "GetValues",
+    # kraken20 KAGrid curve accessors used by the Rocky post-processing scripts.
     "GetCurve",
+    "GetNumpyCurve",
     "GetMax",
     "GetMin",
     "GetAverage",

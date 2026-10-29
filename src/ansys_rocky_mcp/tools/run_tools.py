@@ -8,7 +8,14 @@ from typing import Any
 from fastmcp import Context
 from fastmcp.exceptions import ToolError
 
-from ansys_rocky_mcp.tools._common import envelope, get_session, require_study
+from ansys_rocky_mcp.tools._common import (
+    envelope,
+    get_session,
+    record_command,
+    require_study,
+    time_set_values,
+)
+from ansys_rocky_mcp.toolsets import SET_SIMULATION
 
 __all__ = ["register"]
 
@@ -43,6 +50,7 @@ async def rocky_run_simulation(
     except Exception as exc:
         raise ToolError(f"Could not start the simulation: {exc}") from exc
 
+    record_command(ctx, "RUN SIMULATION")
     return envelope(
         session,
         message="Simulation started." if started else "The simulation was already running.",
@@ -62,7 +70,7 @@ async def rocky_simulation_status(ctx: Context) -> dict[str, Any]:
     session = get_session(ctx)
     study = require_study(session)
     try:
-        times = list(study.GetTimeSet() or [])
+        times = time_set_values(study)
     except Exception:
         times = []
     return envelope(
@@ -125,6 +133,6 @@ async def rocky_wait_for_completion(
 
 def register(mcp: Any) -> None:
     """Register the run-control tools on the MCP server."""
-    mcp.tool()(rocky_run_simulation)
-    mcp.tool()(rocky_simulation_status)
-    mcp.tool()(rocky_wait_for_completion)
+    mcp.tool(tags={SET_SIMULATION})(rocky_run_simulation)
+    mcp.tool(tags={SET_SIMULATION})(rocky_simulation_status)
+    mcp.tool(tags={SET_SIMULATION})(rocky_wait_for_completion)

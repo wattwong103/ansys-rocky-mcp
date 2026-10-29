@@ -15,6 +15,7 @@ dist/
 
 # Local research/reference material
 .apiref/
+.research/
 
 # Environments and secrets
 .env

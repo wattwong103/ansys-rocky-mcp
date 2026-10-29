@@ -9,11 +9,14 @@ from fastmcp.exceptions import ToolError
 
 from ansys_rocky_mcp.tools._common import (
     envelope,
+    get_context,
     get_session,
     require_study,
     require_user_process_collection,
+    time_set_values,
     to_float_list,
 )
+from ansys_rocky_mcp.toolsets import SET_POST_PROCESSING, SET_SCRIPTING
 
 __all__ = ["register"]
 
@@ -117,7 +120,7 @@ async def rocky_get_grid_function_stats(
         raise ToolError(f"Could not open the grid function {name!r}: {exc}") from exc
 
     try:
-        times = list(study.GetTimeSet() or [])
+        times = time_set_values(study)
     except Exception:
         times = []
 
@@ -278,11 +281,79 @@ async def rocky_run_python(ctx: Context, code: str, timeout: int = 60) -> str:
     return await execute_python_code(ctx, code, timeout=timeout)
 
 
+async def rocky_get_time_set(ctx: Context) -> dict[str, Any]:
+    """Return the computed time set of the study in seconds."""
+    session = get_session(ctx)
+    study = require_study(session)
+    times = time_set_values(study)
+    return envelope(
+        session,
+        number_of_time_steps=len(times),
+        time_set_s=times,
+        start_s=times[0] if times else None,
+        end_s=times[-1] if times else None,
+    )
+
+
+async def rocky_get_command_history(ctx: Context, format: str = "list") -> str:
+    """Return the commands executed in this session.
+
+    Parameters
+    ----------
+    format : str, default: "list"
+        Output format: ``"list"``, ``"numbered"`` or ``"json"``.
+
+    """
+    import json as _json
+
+    context = get_context(ctx)
+    history = list(getattr(context, "command_history", []) or [])
+    if not history:
+        return "No commands executed yet."
+
+    if format == "numbered":
+        return "\n".join(f"{index + 1}. {command}" for index, command in enumerate(history))
+    if format == "json":
+        return _json.dumps(history, indent=2)
+    return "\n".join(history)
+
+
+async def rocky_custom_plot(ctx: Context, plot_code: str, timeout: int = 60) -> Any:
+    """Render a custom Matplotlib plot from Python code.
+
+    Use this for charts the dedicated tools do not produce, for example a
+    particle count history with annotations. The code runs in the persistent
+    Python session, where ``matplotlib.pyplot`` and the helper
+    ``save_matplotlib_plot()`` are available. Call ``save_matplotlib_plot()``
+    at the end of the code and do not call ``plt.show()``.
+
+    Parameters
+    ----------
+    plot_code : str
+        Python code that creates the figure.
+    timeout : int, default: 60
+        Maximum number of seconds to wait for the plot.
+
+    """
+    from ansys.common.mcp.tools import create_custom_plot
+
+    context = get_context(ctx)
+    if getattr(context, "python_session", None) is None:
+        raise ToolError(
+            "The persistent Python session is disabled. Restart the server without "
+            "'--no-python-session' to enable plotting."
+        )
+    return create_custom_plot(ctx, plot_code, timeout=timeout)
+
+
 def register(mcp: Any) -> None:
     """Register the results tools on the MCP server."""
-    mcp.tool()(rocky_get_curve)
-    mcp.tool()(rocky_list_grid_functions)
-    mcp.tool()(rocky_get_grid_function_stats)
-    mcp.tool()(rocky_create_selection)
-    mcp.tool()(rocky_list_processes)
-    mcp.tool()(rocky_run_python)
+    mcp.tool(tags={SET_POST_PROCESSING})(rocky_get_curve)
+    mcp.tool(tags={SET_POST_PROCESSING})(rocky_list_grid_functions)
+    mcp.tool(tags={SET_POST_PROCESSING})(rocky_get_grid_function_stats)
+    mcp.tool(tags={SET_POST_PROCESSING})(rocky_create_selection)
+    mcp.tool(tags={SET_POST_PROCESSING})(rocky_list_processes)
+    mcp.tool(tags={SET_POST_PROCESSING})(rocky_get_time_set)
+    mcp.tool(tags={SET_SCRIPTING})(rocky_run_python)
+    mcp.tool(tags={SET_SCRIPTING})(rocky_custom_plot)
+    mcp.tool(tags={SET_SCRIPTING})(rocky_get_command_history)

@@ -27,9 +27,10 @@ Rocky study, run it, and read the results.
 
 | | |
 |---|---|
-| **Tools** | 27 (session, project, setup, run control, results, export, Python escape hatch) |
+| **Version** | 0.2.0 |
+| **Tools** | 41 in 6 tool sets (session, project, setup, simulation, post-processing, scripting) |
 | **Transport** | `stdio` (default) and `http` |
-| **Verified** | Full workflow end-to-end over a real MCP stdio handshake, 74 automated tests |
+| **Verified** | Full workflow end-to-end over a real MCP stdio handshake, 111 automated tests |
 | **Requires** | Python ≥ 3.12, `ansys-common-mcp`, `ansys-rocky-core` |
 | **Real solver** | Needs a locally installed + licensed **Ansys Rocky 2024 R2 or newer** |
 
@@ -189,12 +190,21 @@ register the server, or edit `~/.minimax/mcp.json`.
 | Tool | Purpose |
 |---|---|
 | `rocky_import_wall` | Import a geometry file as a wall. |
+| `rocky_set_wall_properties` | Boundary mass, translation, material and temperature of a wall. |
 | `rocky_create_surface` | Create a circular or rectangular surface. |
+| `rocky_set_surface_properties` | Size, center and orientation of a surface. |
 | `rocky_create_particle` | Create a particle definition (shape, sieve size). |
+| `rocky_set_particle_properties` | Shape, material, rolling resistance, aspect ratios. |
+| `rocky_set_size_distribution` | A sieve distribution for a real granular material. |
 | `rocky_create_inlet` | Create a particle inlet and set its mass flow rate. |
+| `rocky_set_inlet_properties` | Mass flow, target normal velocity, injection window. |
 | `rocky_create_outlet` | Create an outlet on a surface. |
-| `rocky_set_domain` | Set the domain limits and boundary-limit behaviour. |
-| `rocky_set_simulation_settings` | Duration, output interval, processors, execution mode. |
+| `rocky_create_conveyor` | Create a feed or receiving conveyor. |
+| `rocky_set_physics` | Gravity and the contact models (adhesion, friction, restitution, …). |
+| `rocky_create_material` | Create a solid material with its physical properties. |
+| `rocky_set_material_interaction` | Friction, restitution and adhesion between two materials. |
+| `rocky_set_domain` | Domain limits, periodicity and boundary-limit behaviour. |
+| `rocky_set_simulation_settings` | Duration, output interval, processors, execution mode, target. |
 | `rocky_set_motion` | Apply a rotation or translation motion to objects. |
 
 ### Run control
@@ -205,7 +215,7 @@ register the server, or edit `~/.minimax/mcp.json`.
 | `rocky_simulation_status` | Progress, time set, results availability. |
 | `rocky_wait_for_completion` | Wait for the run to finish. |
 
-### Results
+### Post-processing
 
 | Tool | Purpose |
 |---|---|
@@ -215,8 +225,36 @@ register the server, or edit `~/.minimax/mcp.json`.
 | `rocky_create_selection` | Create a cylinder or cube selection process. |
 | `rocky_list_processes` | List user processes and registered objects. |
 | `rocky_list_output_properties` | Discover the available curves and output properties. |
+| `rocky_get_time_set` | The computed time steps. |
 | `rocky_export_results` | Export particle shapes, geometry, geometry loads or FEM forces. |
+| `rocky_export_particle_data` | Per-particle data to CSV, like the official Rocky script. |
+
+### Scripting
+
+| Tool | Purpose |
+|---|---|
 | `rocky_run_python` | Run arbitrary Python in a persistent session (escape hatch). |
+| `rocky_custom_plot` | Render a Matplotlib figure from Python code. |
+| `rocky_get_command_history` | What has been run in this session so far. |
+
+### Tool sets
+
+The tools are grouped into six named **tool sets**, published through the
+`toolsets://definition` resource that Ansys products use to discover and display the
+capabilities of a server:
+
+| Set | Covers |
+|---|---|
+| `session` | Connection lifecycle and status. |
+| `project` | Project and study management. |
+| `setup` | Building the DEM study. |
+| `simulation` | Running the solver. |
+| `post_processing` | Reading and exporting results. |
+| `scripting` | Custom Python, plotting and session history. |
+
+Each set carries a `skill` that tells the agent when and how to use it. The tool list of
+a set is derived from the tags applied to the registered tools, so a set can never drift
+away from the tools it claims to contain.
 
 ### Object identifiers
 
@@ -232,16 +270,24 @@ identifiers in later calls.
 ```
 rocky_status
 rocky_create_project
-rocky_create_surface  {kind: circular, radius: 0.3}          → surface_1
-rocky_create_particle {shape: sphere, sieve_size: 0.05}      → particle_1
-rocky_create_inlet    {surface_id: surface_1, particle_id: particle_1, mass_flow_rate: 1000}
-rocky_set_domain      {min_values: [-5,-1.5,-1.5], max_values: [5,1.5,1.5]}
+rocky_create_material   {name: Granite, density: 2700}                 → material_1
+rocky_set_material_interaction {first_material: Default Particles,
+                                second_material: Granite, static_friction: 0.6}
+rocky_set_physics       {gravity_y: -9.81, normal_force_model: linear_hysteresis}
+rocky_create_surface    {kind: circular, radius: 0.3}                   → surface_1
+rocky_create_particle   {shape: sphere, sieve_size: 0.05}               → particle_1
+rocky_set_size_distribution {particle_id: particle_1, sizes: [0.1, 0.05, 0.025],
+                              cumulative_percentages: [100, 75, 20]}
+rocky_create_inlet      {surface_id: surface_1, particle_id: particle_1,
+                         mass_flow_rate: 1000}                          → inlet_1
+rocky_set_domain        {min_values: [-5,-1.5,-1.5], max_values: [5,1.5,1.5]}
 rocky_set_simulation_settings {duration: 2, time_interval: 0.1}
-rocky_describe_study                                          → verify the setup
-rocky_run_simulation   {non_blocking: false}
-rocky_get_curve        {name: "Particles Count"}
-rocky_get_curve        {name: "Particles Mass Flow In", unit: "t/h"}
-rocky_save_project     {path: "C:/work/chute.rocky"}
+rocky_describe_study                                                    → verify the setup
+rocky_run_simulation    {non_blocking: false}
+rocky_get_curve         {name: "Particles Count"}
+rocky_get_curve         {name: "Particles Mass Flow In", unit: "t/h"}
+rocky_export_particle_data {path: "C:/work/particle-data.csv"}
+rocky_save_project      {path: "C:/work/chute.rocky"}
 ```
 
 ---
@@ -272,6 +318,7 @@ Transport flags come from `ansys-common-mcp`: `--transport stdio|http`,
 ```
 src/ansys_rocky_mcp/
 ├── server.py            RockyMCP: extends PyAnsysBaseMCP, registers the tools
+├── toolsets.py          Tool set definitions published as toolsets://definition
 ├── context.py           RockyContext: session, config, persistent Python session
 ├── session.py           RockySession: lazy connection, object registry
 ├── config.py            RockyConfig: CLI / environment resolution
@@ -279,11 +326,14 @@ src/ansys_rocky_mcp/
 ├── backends/
 │   ├── base.py          RockyBackend interface + BackendStatus
 │   ├── pyrocky_backend.py   Real Rocky via ansys-rocky-core
-│   └── mock_backend.py      In-memory Rocky simulator
+│   ├── mock_backend.py      In-memory Rocky simulator (project, study, entities)
+│   └── mock_entities.py     Mock physics, materials, collections, conveyors
 └── tools/
     ├── session_tools.py     status / connect / disconnect
-    ├── project_tools.py     project lifecycle + study description
-    ├── setup_tools.py       geometry, particles, inlets, domain, solver, motion
+    ├── project_tools.py     project lifecycle, study description, study info
+    ├── setup_tools.py       geometry, particles, inlets, boundaries, domain, motion
+    ├── physics_tools.py     gravity and the contact models
+    ├── material_tools.py    materials and material interactions
     ├── run_tools.py         start / poll / wait
     ├── results_tools.py     curves, grid functions, selections, Python escape hatch
     └── export_tools.py      output property discovery and result export
@@ -296,7 +346,9 @@ application or the simulator is behind it.
 
 The Rocky method names and signatures used here come from the official
 [`ansys/pyrocky`](https://github.com/ansys/pyrocky) type stubs (`src/ansys/rocky/app/*.pyi`)
-and the upstream `examples/basic_examples/` scripts.
+and the upstream `examples/basic_examples/` scripts. The study-building patterns follow the
+official [`ansys/rocky-modules-scripts`](https://github.com/ansys/rocky-modules-scripts)
+collection, which is the Ansys reference for scripting a Rocky study.
 
 ---
 

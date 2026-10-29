@@ -19,7 +19,7 @@ from pathlib import Path
 
 import pytest
 
-from ansys_rocky_mcp.backends import mock_backend
+from ansys_rocky_mcp.backends import mock_backend, mock_entities
 
 ROOT = Path(__file__).resolve().parent.parent
 INDEX = ROOT / "data" / "rocky_api_methods.json"
@@ -51,6 +51,17 @@ MOCK_MIRRORS: dict[str, tuple[str, ...]] = {
     "MockCubeProcess": ("RACubeProcess",),
     "MockParticlesProcess": ("RAGridProcessElementItem", "RAProcessElementItem"),
     "MockExportToolkit": ("RAExportToolkit",),
+    "MockPhysics": ("RAPhysics",),
+    "MockSolidMaterial": ("RASolidMaterial",),
+    "MockMaterialCollection": ("RAMaterialCollection",),
+    "MockMaterialsInteraction": ("RAMaterialsInteraction",),
+    "MockMaterialsInteractionCollection": ("RAMaterialsInteractionCollection",),
+    "MockParticleCollection": ("RAParticleCollection",),
+    "MockInletsOutletsCollection": ("RAInletsOutletsCollection",),
+    "MockParticleInletPropertiesList": ("RAParticleInletPropertiesList",),
+    "MockSizeDistribution": ("RASizeDistribution",),
+    "MockSizeDistributionList": ("RASizeDistributionList",),
+    "MockConveyor": ("RAFeedConveyor", "RAReceivingConveyor"),
 }
 
 #: Methods that exist on a sci20/kraken20 base class the stubs only reference.
@@ -67,7 +78,14 @@ MOCK_ONLY: dict[str, set[str]] = {
     "MockSelectionProcess": {"GetCurve", "GetNumpyCurve"},
     "MockCylinderProcess": {"GetCurve", "GetNumpyCurve"},
     "MockCubeProcess": {"GetCurve", "GetNumpyCurve"},
-    "MockParticlesProcess": {"GRID_FUNCTION_NAMES", "GetNumberOfParticles", "GetNumpyCurve"},
+    "MockParticlesProcess": {
+        "GRID_FUNCTION_NAMES",
+        "GetNumberOfParticles",
+        "GetNumpyCurve",
+        # GetNumberOfNodes comes from the kraken20 KAGrid base class that
+        # the upstream grid process element inherits.
+        "GetNumberOfNodes",
+    },
 }
 
 
@@ -119,7 +137,7 @@ def test_mock_methods_belong_to_their_upstream_class(
     ``rocky_list_processes``: the mock had ``GetUserProcessCollection`` on the
     study, while upstream it belongs to the project.
     """
-    mock = getattr(mock_backend, mock_class)
+    mock = getattr(mock_entities, mock_class, None) or getattr(mock_backend, mock_class)
     allowed: set[str] = set(EXTERNAL_BASE)
     for mirror in mirrors:
         allowed |= upstream_classes.get(mirror, set())

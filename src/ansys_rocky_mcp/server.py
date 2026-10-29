@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import argparse
-import sys
+import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import datetime
 from typing import Any
 
 from ansys.common.mcp.helpers import PersistentPythonSession
+from ansys.common.mcp.logging_config import get_logger
 from ansys.common.mcp.server import PyAnsysBaseMCP
 from fastmcp import FastMCP
 
@@ -16,6 +18,9 @@ from ansys_rocky_mcp.config import BACKEND_AUTO, BACKEND_MOCK, BACKEND_PYROCKY, 
 from ansys_rocky_mcp.context import RockyContext
 from ansys_rocky_mcp.session import RockySession
 from ansys_rocky_mcp.tools import register_all
+from ansys_rocky_mcp.toolsets import build_tool_set_definitions
+
+logger = get_logger(__name__)
 
 __all__ = ["INSTRUCTIONS", "ROCKY_STARTUP_CODE", "RockyMCP"]
 
@@ -29,11 +34,36 @@ except Exception as exc:  # pragma: no cover - depends on the environment
     print(f"numpy unavailable: {exc}")
 
 try:
+    import matplotlib
+
+    matplotlib.use("Agg")  # Non-interactive backend
+    import matplotlib.pyplot as plt
+except Exception as exc:  # pragma: no cover - depends on the environment
+    print(f"matplotlib unavailable: {exc}")
+
+try:
     import ansys.rocky.core as pyrocky
 
     print(f"PyRocky available: {pyrocky.__name__}")
 except Exception as exc:  # pragma: no cover - depends on the environment
     print(f"PyRocky unavailable: {exc}")
+
+
+def save_matplotlib_plot(filename="plot.png", return_base64=False, dpi=150):
+    \"\"\"Save the current Matplotlib figure and optionally return it as base64.\"\"\"
+    import base64
+    from io import BytesIO
+
+    buffer = BytesIO()
+    plt.savefig(buffer, format="png", dpi=dpi, bbox_inches="tight")
+    plt.close()
+    data = buffer.getvalue()
+    if filename:
+        with open(filename, "wb") as handle:
+            handle.write(data)
+    if return_base64:
+        return base64.b64encode(data).decode("utf-8")
+    return filename
 """
 
 INSTRUCTIONS = """
@@ -109,7 +139,7 @@ class RockyMCP(PyAnsysBaseMCP):
                 startup_code=ROCKY_STARTUP_CODE,
                 working_directory=self.working_directory,
             )
-        return RockyContext(
+        context = RockyContext(
             product_instance=session,
             python_executable=self.python_executable,
             python_session=python_session,
@@ -117,6 +147,14 @@ class RockyMCP(PyAnsysBaseMCP):
             config=self.config,
             command_history=[],
         )
+        context.metadata.update(
+            {
+                "session_id": uuid.uuid4().hex,
+                "start_time": datetime.now().isoformat(timespec="seconds"),
+                "statistics": {"commands_executed": 0, "errors": 0},
+            }
+        )
+        return context
 
     def product_startup(self) -> None:
         """Report the backend state when the server starts.
@@ -131,7 +169,7 @@ class RockyMCP(PyAnsysBaseMCP):
             return
         status = session.status()
         if status.detail:
-            print(f"[ansys-rocky-mcp] {status.detail}", file=sys.stderr)
+            logger.info(status.detail)
 
     def product_cleanup(self) -> None:
         """Close the Rocky session when the server shuts down."""
@@ -236,5 +274,19 @@ class RockyMCP(PyAnsysBaseMCP):
     # Tools
     # ------------------------------------------------------------------
     def register_tools(self) -> None:
-        """Register every Rocky tool on the server."""
+        """Register every Rocky tool and the tool set definitions."""
         register_all(self)
+        self._register_tool_set_resource()
+
+    def _register_tool_set_resource(self) -> None:
+        """Publish the tool set definitions as the ``toolsets://definition`` resource.
+
+        Ansys products use this resource to discover and display the available
+        capabilities, so the server must expose it.
+        """
+
+        @self.resource("toolsets://definition")
+        async def list_tool_sets() -> list[dict[str, Any]]:
+            """Return the tool set definitions of this server."""
+            tools = await self.list_tools()
+            return build_tool_set_definitions(tools)

@@ -38,6 +38,35 @@ def get_session(ctx: Context) -> RockySession:
     return session
 
 
+def get_context(ctx: Context) -> Any:
+    """Return the application context of the current MCP session.
+
+    FastMCP exposes the lifespan result on the request context; the
+    ``fastmcp._lifespan_result`` attribute is the fallback used by the
+    official PyAnsys examples.
+    """
+    context = getattr(ctx.request_context, "lifespan_context", None)
+    if context is not None:
+        return context
+    return getattr(getattr(ctx, "fastmcp", None), "_lifespan_result", None)
+
+
+def record_command(ctx: Context, command: str) -> None:
+    """Record an executed command in the session history.
+
+    The history is exposed through ``rocky_get_command_history`` so the agent
+    can review what it has already done.
+    """
+    context = get_context(ctx)
+    if context is None:
+        return
+    history = getattr(context, "command_history", None)
+    if history is not None:
+        history.append(command)
+    statistics = context.metadata.setdefault("statistics", {})
+    statistics["commands_executed"] = statistics.get("commands_executed", 0) + 1
+
+
 def require_project(session: RockySession) -> Any:
     """Return the open Rocky project.
 
@@ -101,6 +130,32 @@ def envelope(session: RockySession, **payload: Any) -> dict[str, Any]:
         "simulated": session.simulated,
         **payload,
     }
+
+
+def time_set_values(study: Any) -> list[float]:
+    """Return the computed time set of a study in seconds.
+
+    The Rocky API returns a ``TimeSet`` object whose values are read with
+    ``GetValues()``. Older builds expose the values directly, so both shapes
+    are handled.
+    """
+    try:
+        time_set = study.GetTimeSet()
+    except Exception:
+        return []
+    if time_set is None:
+        return []
+
+    getter = getattr(time_set, "GetValues", None)
+    if getter is not None:
+        try:
+            return [float(value) for value in getter()]
+        except Exception:
+            pass
+    try:
+        return [float(value) for value in time_set]
+    except TypeError:
+        return []
 
 
 def to_float_list(values: Any) -> list[float]:
