@@ -14,6 +14,7 @@ __all__ = [
     "get_session",
     "require_project",
     "require_study",
+    "require_user_process_collection",
     "to_float_list",
 ]
 
@@ -65,6 +66,28 @@ def require_study(session: RockySession) -> Any:
         return session.get_study()
     except RuntimeError as exc:
         raise ToolError(str(exc)) from exc
+
+
+def require_user_process_collection(session: RockySession) -> Any:
+    """Return the user process collection of the open project.
+
+    In the Rocky API the user process collection belongs to the *project*,
+    not to the study, so it is always reached through ``project``.
+
+    Raises
+    ------
+    ToolError
+        When no project is open or the project has no process collection.
+
+    """
+    project = require_project(session)
+    try:
+        processes = project.GetUserProcessCollection()
+    except Exception as exc:
+        raise ToolError(f"Could not read the user process collection: {exc}") from exc
+    if processes is None:
+        raise ToolError("The open project exposes no user process collection.")
+    return processes
 
 
 def envelope(session: RockySession, **payload: Any) -> dict[str, Any]:

@@ -954,10 +954,6 @@ class MockStudy:
         """Return the particles output object."""
         return self._particles_process
 
-    def GetUserProcessCollection(self) -> MockUserProcessCollection:
-        """Return the user process collection."""
-        return self._processes
-
     def GetExportToolkit(self) -> Any:
         """Return an export toolkit stub."""
         raise NotImplementedError("The mock backend does not implement result export.")
@@ -1326,8 +1322,12 @@ class MockProject:
         return list(self._studies)
 
     def GetUserProcessCollection(self) -> MockUserProcessCollection:
-        """Return the user process collection of the first study."""
-        return self.GetStudy().GetUserProcessCollection()
+        """Return the user process collection of the first study.
+
+        In the Rocky API this accessor lives on the project, not on the
+        study, so it is deliberately not exposed by ``MockStudy``.
+        """
+        return self.GetStudy()._processes
 
     def GetProjectFilename(self) -> str:
         """Return the path of the saved project file."""

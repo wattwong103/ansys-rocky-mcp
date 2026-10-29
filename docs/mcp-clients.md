@@ -19,6 +19,25 @@ Swap `--backend mock` for `--backend auto` once Ansys Rocky 2024 R2+ is installe
 
 ---
 
+## Quick registration
+
+The repository ships an idempotent script that registers the server with Claude Code,
+Claude Desktop and Codex, backing up each configuration file first:
+
+```bash
+N:\ansys-rocky-mcp\.venv\Scripts\python.exe N:\ansys-rocky-mcp\scripts\register_clients.py
+```
+
+Add `--backend auto` to point the clients at a real Ansys Rocky installation instead of
+the built-in simulator.
+
+> **Claude Desktop caveat:** the running Claude Desktop application rewrites
+> `claude_desktop_config.json` when it exits, which drops any entry added while it is
+> open. **Close Claude Desktop first**, then run the script (or paste the JSON block
+> below by hand), then start it again.
+
+---
+
 ## Claude Desktop
 
 **Config file**
@@ -54,7 +73,16 @@ claude mcp add --scope user ansys-rocky "N:\ansys-rocky-mcp\.venv\Scripts\python
 claude mcp add --scope project ansys-rocky "N:\ansys-rocky-mcp\.venv\Scripts\python.exe" -m ansys_rocky_mcp --backend mock
 ```
 
-Verify with `claude mcp list`.
+Verify with `claude mcp list`. A healthy entry reads `ansys-rocky: … - √ Connected`.
+
+On Windows, `claude` is a PowerShell shim that swallows the `--` separator. If
+`unknown option '-m'` appears, call the executable directly:
+
+```powershell
+& "C:\Users\north\AppData\Roaming\npm\node_modules\@anthropic-ai\claude-code\bin\claude.exe" `
+    mcp add --scope user ansys-rocky -- `
+    "N:\ansys-rocky-mcp\.venv\Scripts\python.exe" -m ansys_rocky_mcp --backend mock
+```
 
 ---
 

@@ -25,12 +25,13 @@ def test_application_lifecycle() -> None:
 def test_study_defaults() -> None:
     """A fresh study exposes the expected default settings."""
     app = MockRockyApplication()
-    study = app.CreateProject().GetStudy()
+    project = app.CreateProject()
+    study = project.GetStudy()
 
     assert study.GetSolver().GetSimulationDuration("s") == pytest.approx(2.0)
     assert study.GetDomainSettings().GetUseBoundaryLimits() is True
     assert study.GetParticles() is not None
-    assert study.GetUserProcessCollection() is not None
+    assert project.GetUserProcessCollection() is not None
 
 
 def test_particle_inlet_requires_valid_arguments() -> None:
@@ -167,7 +168,8 @@ def test_grid_function_reports_velocity() -> None:
 def test_selection_process_filters_the_curve() -> None:
     """A selection returns a fraction of the domain curve."""
     app = MockRockyApplication()
-    study = app.CreateProject().GetStudy()
+    project = app.CreateProject()
+    study = project.GetStudy()
     surface = study.CreateCircularSurface()
     particle = study.CreateParticle()
     inlet = study.CreateParticleInlet(entry_point=surface, particle=particle)
@@ -175,7 +177,7 @@ def test_selection_process_filters_the_curve() -> None:
     study.GetSolver().SetSimulationDuration(2.0, unit="s")
     study.StartSimulation(non_blocking=False)
 
-    processes = study.GetUserProcessCollection()
+    processes = project.GetUserProcessCollection()
     selection = processes.CreateCylinderProcess(study.GetParticles())
     selection.SetSize(1.0, 1.0, 1.0, unit="m")
     selection.SetCenter(0.0, 0.0, 0.0, unit="m")
@@ -194,6 +196,21 @@ def test_save_project_writes_a_file(tmp_path) -> None:
 
     assert target.exists()
     assert "Study" in target.read_text(encoding="utf-8")
+
+
+def test_user_process_collection_lives_on_the_project() -> None:
+    """The collection is reached through the project, as in the Rocky API.
+
+    ``RAProject.GetUserProcessCollection()`` exists upstream;
+    ``RAStudy.GetUserProcessCollection()`` does not. The mock must not
+    expose a method the real API lacks, otherwise it masks the difference.
+    """
+    app = MockRockyApplication()
+    project = app.CreateProject()
+    study = project.GetStudy()
+
+    assert not hasattr(study, "GetUserProcessCollection")
+    assert project.GetUserProcessCollection() is not None
 
 
 def test_backend_reports_itself_as_simulated() -> None:

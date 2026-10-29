@@ -11,6 +11,7 @@ from ansys_rocky_mcp.tools._common import (
     envelope,
     get_session,
     require_study,
+    require_user_process_collection,
     to_float_list,
 )
 
@@ -187,7 +188,7 @@ async def rocky_create_selection(
     if kind not in ("cylinder", "cube"):
         raise ToolError(f"Unknown selection kind {kind!r}. Expected 'cylinder' or 'cube'.")
 
-    processes = study.GetUserProcessCollection()
+    processes = require_user_process_collection(session)
     particles = study.GetParticles()
     try:
         if kind == "cylinder":
@@ -231,8 +232,8 @@ async def rocky_create_selection(
 async def rocky_list_processes(ctx: Context) -> dict[str, Any]:
     """List the user processes and registered objects of the study."""
     session = get_session(ctx)
-    study = require_study(session)
-    processes = study.GetUserProcessCollection()
+    require_study(session)
+    processes = require_user_process_collection(session)
     try:
         names = list(processes.GetProcessNames())
     except Exception:

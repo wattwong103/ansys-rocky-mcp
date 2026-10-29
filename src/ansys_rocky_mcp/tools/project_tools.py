@@ -73,7 +73,8 @@ def describe_study(session: Any) -> dict[str, Any]:
 
     domain = _safe(study.GetDomainSettings)
     solver = _safe(study.GetSolver)
-    processes = _safe(study.GetUserProcessCollection)
+    # The user process collection belongs to the project, not to the study.
+    processes = _safe(project.GetUserProcessCollection)
     process_names = _safe(lambda: list(processes.GetProcessNames()), []) or [] if processes else []
 
     summary: dict[str, Any] = {}

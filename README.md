@@ -29,7 +29,7 @@ Rocky study, run it, and read the results.
 |---|---|
 | **Tools** | 25 (session, project, setup, run control, results, Python escape hatch) |
 | **Transport** | `stdio` (default) and `http` |
-| **Verified** | Full workflow end-to-end over a real MCP stdio handshake, 42 automated tests |
+| **Verified** | Full workflow end-to-end over a real MCP stdio handshake, 44 automated tests |
 | **Requires** | Python ≥ 3.12, `ansys-common-mcp`, `ansys-rocky-core` |
 | **Real solver** | Needs a locally installed + licensed **Ansys Rocky 2024 R2 or newer** |
 
@@ -143,6 +143,19 @@ command = "N:\\ansys-rocky-mcp\\.venv\\Scripts\\python.exe"
 args = ["-m", "ansys_rocky_mcp", "--backend", "mock"]
 startup_timeout_sec = 90
 ```
+
+### Registering in one command
+
+`scripts/register_clients.py` applies the Claude Code, Claude Desktop and Codex
+configuration for you — idempotently, with a backup of each file:
+
+```bash
+.venv/Scripts/python.exe scripts/register_clients.py --backend mock
+```
+
+> **Claude Desktop:** the running application rewrites its configuration file when it
+> exits, which drops any entry added while it is open. Close Claude Desktop before
+> running the script, then start it again.
 
 ---
 
@@ -291,6 +304,22 @@ The test suite covers the mock backend physics, every tool, the configuration an
 handling, the persistent Python session, and a **real MCP handshake over `stdio`** with
 the server running as a subprocess.
 
+### Guard scripts
+
+| Script | Purpose |
+|---|---|
+| `scripts/audit_api_calls.py` | Cross-checks every Rocky API call in `tools/` against the upstream `ansys/pyrocky` type stubs. Exits non-zero on an unknown method. Needs network access for the first run. |
+| `scripts/register_clients.py` | Registers the server with Claude Code, Claude Desktop and Codex. Idempotent; backs up each config file first. |
+
+```bash
+.venv/Scripts/python.exe scripts/audit_api_calls.py
+.venv/Scripts/python.exe scripts/register_clients.py --backend mock
+```
+
+The audit script exists because the mock backend can hide a call that does not exist in
+the real Rocky API. The mock deliberately does **not** expose methods the real API lacks,
+so the two cannot drift apart silently.
+
 ---
 
 ## Limitations
@@ -303,6 +332,15 @@ the server running as a subprocess.
 - The mock backend models bulk transport, not particle–particle contact mechanics. It is
   a simulator for interface exploration and testing, **not** a DEM solver.
 - Result export through the Rocky export toolkit is not exposed as a tool yet.
+
+### An API detail worth knowing
+
+In the Rocky API the **user process collection belongs to the project, not the study** —
+`project.GetUserProcessCollection()`, never `study.GetUserProcessCollection()`. The same
+split shows up elsewhere: `study.GetSolver()` returns the simulator run that owns
+`SetSimulationDuration`, and surfaces take a *sequence* for `SetCenter` while cylinder
+selection processes take three separate scalars. Getting these wrong fails only against
+a real installation, which is exactly why `scripts/audit_api_calls.py` exists.
 
 ## License
 
