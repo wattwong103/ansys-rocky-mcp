@@ -27,10 +27,11 @@ Rocky study, run it, and read the results.
 
 | | |
 |---|---|
-| **Version** | 0.3.0 |
+| **Version** | 0.4.0 |
 | **Tools** | 49 in 6 tool sets (session, project, setup, simulation, post-processing, scripting) |
 | **Transport** | `stdio` (default) and `http` |
-| **Verified** | Full workflow end-to-end over a real MCP stdio handshake, 132 automated tests |
+| **Dependencies** | Python ≥ 3.12, `fastmcp`, `numpy`, `pydantic-settings` — no other Ansys package |
+| **Verified** | Full workflow end-to-end over a real MCP stdio handshake, 143 automated tests |
 | **Requires** | Python ≥ 3.12, `ansys-common-mcp`, `ansys-rocky-core` |
 | **Real solver** | Needs a locally installed + licensed **Ansys Rocky 2024 R2 or newer** |
 
@@ -55,6 +56,65 @@ numbers for solver output.
 
 ## Install
 
+The server is **standalone**: it needs Python ≥ 3.12 and nothing else. No
+other Ansys distribution, no virtualenv gymnastics, no hand-edited JSON.
+
+```bash
+pip install ansys-rocky-mcp
+```
+
+Then register it with every MCP client on your machine:
+
+```bash
+ansys-rocky-mcp setup
+```
+
+That detects Claude Code, Claude Desktop, MiniMax Code, Cursor and Codex,
+adds the server to each one, and prints what it changed. It is idempotent and
+backs up every file it touches.
+
+Check your environment at any time:
+
+```bash
+ansys-rocky-mcp doctor
+```
+
+```
+Ansys Rocky MCP - environment
+
+  python            3.13.7 (/usr/bin/python3)
+
+  optional dependencies
+    ansys-rocky-core     missing    (drive a real Ansys Rocky application)
+      pip install ansys-rocky-mcp[rocky]
+    matplotlib           missing    (the rocky_custom_plot tool)
+      pip install ansys-rocky-mcp[plot]
+
+  Ansys Rocky
+    no Ansys installation found
+      the simulator backend works without Ansys; use --backend auto for the real solver
+
+  MCP clients
+    Claude Code      registered
+    Claude Desktop   registered
+    MiniMax Code     registered
+    Cursor           registered
+    Codex            registered
+```
+
+The simulator backend works out of the box. To drive a **real** Ansys Rocky
+application, install the extra and switch the backend:
+
+```bash
+pip install ansys-rocky-mcp[rocky]
+ansys-rocky-mcp setup --backend auto
+```
+
+That needs Ansys Rocky 2024 R2 or newer with `AWP_ROOT242` (or newer) set.
+
+<details>
+<summary>Installing from source</summary>
+
 ```bash
 git clone https://github.com/ansys/ansys-rocky-mcp.git
 cd ansys-rocky-mcp
@@ -64,32 +124,27 @@ python -m venv .venv
 # .venv/bin/pip install -e .           # Linux / macOS
 ```
 
-`ansys-common-mcp` requires Python ≥ 3.12. On Windows, `pip install` of the Ansys
-namespace packages can conflict with a system-wide `ansys` install — use a dedicated
-virtual environment as above.
+Use `pip install -e ".[dev]"` for the test and lint tools, or `".[all]"` for
+the optional Rocky and plotting extras.
+
+</details>
 
 ---
 
 ## Quick start
 
-### Try it without Ansys installed
+### Run it
 
 ```bash
-.venv/Scripts/python.exe -m ansys_rocky_mcp --backend mock
+ansys-rocky-mcp                      # the MCP server, over stdio
+ansys-rocky-mcp --backend mock       # with the built-in simulator
+ansys-rocky-mcp --backend auto       # with a real Ansys Rocky application
 ```
-
-### Drive a real Rocky installation
-
-```bash
-.venv/Scripts/python.exe -m ansys_rocky_mcp --backend auto --headless
-```
-
-Requires Ansys Rocky 2024 R2 or newer with `AWP_ROOT242` (or newer) set.
 
 ### As an MCP server over HTTP
 
 ```bash
-.venv/Scripts/python.exe -m ansys_rocky_mcp --backend mock --transport http --http-port 8080
+ansys-rocky-mcp --backend mock --transport http --http-port 8080
 ```
 
 ---
@@ -331,7 +386,10 @@ src/ansys_rocky_mcp/
 ├── session.py           RockySession: lazy connection, object registry
 ├── config.py            RockyConfig: CLI / environment resolution
 ├── registry.py          ObjectRegistry: stable ids for Rocky API objects
+├── clients.py           Detection and registration of the MCP clients
+├── cli.py               The command line: server, setup, doctor
 ├── py.typed             Marker for type checkers
+├── _foundation/         The vendored Common MCP foundation (Apache-2.0)
 ├── backends/
 │   ├── base.py          RockyBackend interface + BackendStatus
 │   ├── pyrocky_backend.py   Real Rocky via ansys-rocky-core
@@ -360,6 +418,14 @@ The Rocky method names and signatures used here come from the official
 and the upstream `examples/basic_examples/` scripts. The study-building patterns follow the
 official [`ansys/rocky-modules-scripts`](https://github.com/ansys/rocky-modules-scripts)
 collection, which is the Ansys reference for scripting a Rocky study.
+
+### The vendored foundation
+
+`src/ansys_rocky_mcp/_foundation/` holds the five modules of
+[`ansys-common-mcp`](https://github.com/ansys/pyansys-common-mcp) that the server uses,
+copied verbatim so the package can be installed on its own. They keep the upstream
+Apache-2.0 license; see [`NOTICE`](NOTICE). The directory is excluded from the formatter so
+it stays diffable against the upstream project.
 
 ---
 

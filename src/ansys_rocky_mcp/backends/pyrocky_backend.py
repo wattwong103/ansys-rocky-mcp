@@ -125,14 +125,30 @@ class PyRockyBackend(RockyBackend):
     # ------------------------------------------------------------------
     def _attach(self) -> None:
         """Connect to an already running Rocky session."""
-        from ansys.rocky.core import client as rocky_client
+        try:
+            from ansys.rocky.core import client as rocky_client
+        except ImportError as exc:
+            raise RockyUnavailableError(
+                "The 'ansys-rocky-core' package is not installed, so the real Rocky "
+                "backend cannot be used. Install it with "
+                "'pip install ansys-rocky-mcp[rocky]', or run the server with "
+                "'--backend mock' to use the built-in simulator."
+            ) from exc
 
         self._client = rocky_client.connect(port=self._config.rocky_port)
         self._app = self._client.api()
 
     def _launch(self) -> None:
         """Launch a new Rocky application."""
-        from ansys.rocky.core import launcher as rocky_launcher
+        try:
+            from ansys.rocky.core import launcher as rocky_launcher
+        except ImportError as exc:
+            raise RockyUnavailableError(
+                "The 'ansys-rocky-core' package is not installed, so the real Rocky "
+                "backend cannot be used. Install it with "
+                "'pip install ansys-rocky-mcp[rocky]', or run the server with "
+                "'--backend mock' to use the built-in simulator."
+            ) from exc
 
         kwargs: dict[str, Any] = {
             "headless": self._config.headless,

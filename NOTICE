@@ -1,0 +1,29 @@
+# NOTICE
+
+This project bundles third-party material.
+
+## Ansys Common MCP foundation
+
+`src/ansys_rocky_mcp/_foundation/` contains modules copied verbatim from the
+`ansys-common-mcp` project, with only their internal import paths rewritten so
+that they resolve inside this package.
+
+- **Project:** ansys/pyansys-common-mcp
+- **Version copied:** 0.3.6
+- **License:** Apache License 2.0 (the full text is kept in
+  `src/ansys_rocky_mcp/_foundation/LICENSE`)
+- **Copyright:** Synopsys and ANSYS, Inc.
+
+The vendored modules are `context.py`, `helpers.py`, `logging_config.py`,
+`server.py` and `tools.py`.
+
+Vendoring them makes `ansys-rocky-mcp` installable on its own, without
+requiring another Ansys distribution. The upstream project remains the
+canonical home of this foundation; updates to it should be ported here.
+
+## Ansys Rocky type stubs
+
+`data/rocky_api_methods.json` is generated from the type stubs published in the
+`ansys/pyrocky` repository (`src/ansys/rocky/app/*.pyi`), which are licensed
+under the MIT license by Synopsys and ANSYS, Inc. It contains method names
+only.

@@ -9,11 +9,9 @@ from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Any
 
-from ansys.common.mcp.helpers import PersistentPythonSession
-from ansys.common.mcp.logging_config import get_logger
-from ansys.common.mcp.server import PyAnsysBaseMCP
 from fastmcp import FastMCP
 
+from ansys_rocky_mcp._foundation import PersistentPythonSession, PyAnsysBaseMCP, get_logger
 from ansys_rocky_mcp.config import BACKEND_AUTO, BACKEND_MOCK, BACKEND_PYROCKY, RockyConfig
 from ansys_rocky_mcp.context import RockyContext
 from ansys_rocky_mcp.session import RockySession

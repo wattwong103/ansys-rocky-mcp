@@ -4,7 +4,7 @@ build-backend = "flit_core.buildapi"
 
 [project]
 name = "ansys-rocky-mcp"
-version = "0.3.0"
+version = "0.4.0"
 description = "Model Context Protocol (MCP) server for Ansys Rocky discrete element method (DEM) simulations."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -20,18 +20,26 @@ classifiers = [
     "Topic :: Scientific/Engineering :: Physics",
 ]
 dependencies = [
-    "ansys-common-mcp>=0.3.6",
-    "ansys-rocky-core>=0.6.2",
-    "matplotlib>=3.7",
+    "fastmcp>=3.0.0,<5.0.0",
     "numpy>=1.21",
     "pydantic-settings>=2.0.0",
 ]
 
 [project.optional-dependencies]
+# Only needed to drive a real Ansys Rocky application.
+rocky = ["ansys-rocky-core>=0.6.2"]
+# Only needed by rocky_custom_plot.
+plot = ["matplotlib>=3.7"]
+# Everything.
+all = ["ansys-rocky-core>=0.6.2", "matplotlib>=3.7"]
 dev = [
+    "ansys-rocky-core>=0.6.2",
+    "matplotlib>=3.7",
+    "build>=1.0",
     "pytest>=8.0",
     "pytest-asyncio>=0.23",
     "ruff>=0.6",
+    "twine>=5.0",
 ]
 
 [project.scripts]
@@ -56,6 +64,9 @@ filterwarnings = ["ignore::DeprecationWarning"]
 line-length = 100
 target-version = "py312"
 src = ["src", "tests"]
+# The vendored Common MCP foundation is third-party code kept verbatim so it
+# can be diffed against the upstream project. Do not reformat it.
+extend-exclude = ["src/ansys_rocky_mcp/_foundation"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "D", "UP", "B"]

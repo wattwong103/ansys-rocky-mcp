@@ -5,8 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from ansys.common.mcp.context import PyAnsysBaseAppContext
-
+from ansys_rocky_mcp._foundation import PyAnsysBaseAppContext
 from ansys_rocky_mcp.config import RockyConfig
 from ansys_rocky_mcp.session import RockySession
 

@@ -5,6 +5,50 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this
 project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-10-30
+
+Standalone: the server installs and runs on its own.
+
+### Added
+
+**No other Ansys distribution is required.** The Common MCP foundation the
+server builds on (`context`, `helpers`, `logging_config`, `server` and
+`tools`) is vendored into `ansys_rocky_mcp._foundation`, with the upstream
+Apache-2.0 license and a `NOTICE` that records where the code came from.
+`pip install ansys-rocky-mcp` now pulls in no Ansys package at all.
+
+**One-command setup.** The client registration moved out of `scripts/` and
+into the package as `ansys_rocky_mcp.clients`, so it ships with the
+install:
+
+```
+ansys-rocky-mcp setup     # register with every detected MCP client
+ansys-rocky-mcp doctor    # report the environment before the first session
+```
+
+The setup command detects Claude Code, Claude Desktop, MiniMax Code, Cursor
+and Codex, is idempotent, backs up every file it touches, and refuses to
+rewrite a configuration it cannot parse instead of destroying it.
+
+### Changed
+
+- `ansys-rocky-core` is now an optional extra (`pip install
+  ansys-rocky-mcp[rocky]`). It is only needed to drive a real Ansys Rocky
+  application; the simulator backend works without it.
+- `matplotlib` is now an optional extra (`pip install
+  ansys-rocky-mcp[plot]`), needed only by `rocky_custom_plot`.
+- The core dependencies are `fastmcp`, `numpy` and `pydantic-settings`.
+- When an optional package is missing, the tool reports the exact install
+  command instead of a traceback.
+- `scripts/register_clients.py` is now a thin wrapper over the packaged
+  command and keeps working as before.
+
+### Fixed
+
+- Importing the package no longer pulls in any `ansys.*` module. A test
+  asserts this in a clean subprocess, so the standalone property cannot
+  regress.
+
 ## [0.3.0] - 2026-10-30
 
 SPH, geometry analysis and the Rocky analysis processes.

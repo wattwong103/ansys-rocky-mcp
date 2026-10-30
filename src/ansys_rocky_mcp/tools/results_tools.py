@@ -270,7 +270,7 @@ async def rocky_run_python(ctx: Context, code: str, timeout: int = 60) -> str:
         Maximum number of seconds to wait for the code to finish.
 
     """
-    from ansys.common.mcp.tools import execute_python_code
+    from ansys_rocky_mcp._foundation import execute_python_code
 
     get_session(ctx)
     lifespan = getattr(ctx.request_context, "lifespan_context", None)
@@ -336,7 +336,7 @@ async def rocky_custom_plot(ctx: Context, plot_code: str, timeout: int = 60) -> 
         Maximum number of seconds to wait for the plot.
 
     """
-    from ansys.common.mcp.tools import create_custom_plot
+    from ansys_rocky_mcp._foundation import create_custom_plot
 
     context = get_context(ctx)
     if getattr(context, "python_session", None) is None:
@@ -344,6 +344,15 @@ async def rocky_custom_plot(ctx: Context, plot_code: str, timeout: int = 60) -> 
             "The persistent Python session is disabled. Restart the server without "
             "'--no-python-session' to enable plotting."
         )
+
+    import importlib.util
+
+    if importlib.util.find_spec("matplotlib") is None:
+        raise ToolError(
+            "Matplotlib is not installed, so 'rocky_custom_plot' cannot run. "
+            "Install it with 'pip install ansys-rocky-mcp[plot]'."
+        )
+
     return create_custom_plot(ctx, plot_code, timeout=timeout)
 
 
