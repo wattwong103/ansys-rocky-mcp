@@ -22,6 +22,10 @@ from typing import Any
 from ansys_rocky_mcp.backends.base import BackendStatus, RockyBackend
 from ansys_rocky_mcp.backends.mock_entities import (
     MockConveyor,
+    MockEulerianStatistics,
+    MockFilterProcess,
+    MockGeometryCollection,
+    MockGeometryGridFunction,
     MockInletsOutletsCollection,
     MockMaterialCollection,
     MockMaterialsInteractionCollection,
@@ -29,6 +33,7 @@ from ansys_rocky_mcp.backends.mock_entities import (
     MockParticleInletPropertiesList,
     MockPhysics,
     MockSizeDistributionList,
+    MockSphSettings,
     MockTimeSet,
 )
 
@@ -48,6 +53,19 @@ DEFAULT_INLET_RADIUS = 0.3
 
 #: Default domain extent along X (m).
 DEFAULT_DOMAIN_LENGTH = 10.0
+
+#: Particle property grid functions the Rocky scripts read.
+PARTICLE_PROPERTY_GRID_FUNCTIONS = ("Particle Group", "Particle Mass", "Particle Size")
+
+#: Grid functions the mock exposes on a geometry (wall).
+GEOMETRY_GRID_FUNCTIONS = (
+    "Coordinate : Nodal : X",
+    "Coordinate : Nodal : Y",
+    "Coordinate : Nodal : Z",
+    "Force : Cell : X",
+    "Force : Cell : Y",
+    "Force : Cell : Z",
+)
 
 #: Default simulation duration (s).
 DEFAULT_DURATION = 2.0
@@ -159,13 +177,16 @@ class MockGridFunction:
             return cached
 
         count = int(self._study._particle_count(time))
-        maximum = self._value(time, "max")
-        minimum = self._value(time, "min")
-        rows = []
-        for index in range(count):
-            fraction = 0.5 + 0.5 * math.sin(index * 0.7 + time)
-            rows.append([minimum + (maximum - minimum) * fraction])
-        array = np.array(rows, dtype=float) if rows else np.zeros((0, 1))
+        if self._name in PARTICLE_PROPERTY_GRID_FUNCTIONS:
+            array = self._study._particle_property_array(self._name, time, count)
+        else:
+            maximum = self._value(time, "max")
+            minimum = self._value(time, "min")
+            rows = []
+            for index in range(count):
+                fraction = 0.5 + 0.5 * math.sin(index * 0.7 + time)
+                rows.append([minimum + (maximum - minimum) * fraction])
+            array = np.array(rows, dtype=float) if rows else np.zeros((0, 1))
         self._array_cache[cache_key] = array
         return array
 
@@ -204,6 +225,9 @@ class MockParticlesProcess:
         "Velocity : Translational : Z",
         "Solid Fraction",
         "Total Mass",
+        "Particle Group",
+        "Particle Mass",
+        "Particle Size",
     )
 
     def __init__(self, study: MockStudy) -> None:
@@ -741,6 +765,32 @@ class MockWall:
         """Return the orientation angles."""
         return list(self._orientation)
 
+    def GetGridFunctionNames(self) -> list[str]:
+        """Return the grid functions available on the geometry."""
+        return list(GEOMETRY_GRID_FUNCTIONS)
+
+    def HasGridFunction(self, name: str) -> bool:
+        """Return whether the geometry exposes a grid function."""
+        return name in GEOMETRY_GRID_FUNCTIONS
+
+    def GetGridFunction(self, name: str) -> MockGeometryGridFunction:
+        """Return a grid function of the geometry."""
+        if not self.HasGridFunction(name):
+            raise KeyError(f"The geometry {self._name!r} has no grid function {name!r}.")
+        location = "node" if ": Nodal :" in name else "cell"
+        count = self.GetNumberOfNodes() if location == "node" else 20
+        return MockGeometryGridFunction(self, name, location, count)
+
+    def GetNumberOfNodes(self, time_step: Any = "current") -> int:
+        """Return the number of nodes of the geometry."""
+        return 12
+
+    def GetBoundingBox(self) -> Any:
+        """Return the bounding box of the geometry."""
+        import numpy as np
+
+        return np.array([[0.0, 0.0, 0.0], [1.0, 1.0, 1.0]])
+
 
 class MockDomainSettings:
     """Stand-in for Rocky domain settings."""
@@ -1205,12 +1255,44 @@ class MockUserProcessCollection:
         process = MockCubeProcess(name or f"Cube Selection {len(self._study._selections) + 1}")
         process._study = self._study
         if center is not None:
-            process.SetCenter(center)
+            values = _as_sequence(center)
+            process.SetCenter(values[0], values[1], values[2])
         if size is not None:
-            sx, sy, sz = _as_sequence(size)
-            process.SetSize(sx, sy, sz)
+            values = _as_sequence(size)
+            process.SetSize(values[0], values[1], values[2])
         self._study._selections.append(process)
         return process
+
+    def CreatePropertyProcess(
+        self, parent: Any = None, name: str | None = None, **kwargs: Any
+    ) -> MockFilterProcess:
+        """Create a property (filter) process on a parent process."""
+        process = MockFilterProcess(parent)
+        if name:
+            process.SetName(name)
+        self._study._filter_processes.append(process)
+        return process
+
+    def CreateEulerianStatistics(
+        self, parent: Any = None, name: str | None = None, divisions: Any = None, **kwargs: Any
+    ) -> MockEulerianStatistics:
+        """Create an Eulerian statistics process."""
+        process = MockEulerianStatistics(parent, name or "Eulerian Statistics")
+        process._study = self._study
+        if divisions is not None:
+            process.SetDivisions(tuple(int(value) for value in divisions))
+        self._study._eulerian_processes.append(process)
+        return process
+
+    def GetProcess(self, process_name: str) -> Any:
+        """Return a user process by name."""
+        for process in self._study._selections:
+            if process.GetName() == process_name:
+                return process
+        for process in self._study._filter_processes:
+            if process.GetName() == process_name:
+                return process
+        raise KeyError(f"No user process named {process_name!r}.")
 
     def RemoveProcess(self, process: Any) -> None:
         """Remove a user process."""
@@ -1381,12 +1463,15 @@ class MockStudy:
         self._outlets: list[MockOutlet] = []
         self._walls: list[MockWall] = []
         self._selections: list[MockSelectionProcess] = []
+        self._filter_processes: list[MockFilterProcess] = []
+        self._eulerian_processes: list[MockEulerianStatistics] = []
         self._domain = MockDomainSettings()
         self._solver = MockSimulatorRun()
         self._motion_source = MockMotionFrameSource()
         self._processes = MockUserProcessCollection(self)
         self._particles_process = MockParticlesProcess(self)
         self._physics = MockPhysics()
+        self._sph_settings = MockSphSettings()
         self._materials = MockMaterialCollection()
         self._particle_collection = MockParticleCollection()
         self._inlets_outlets = MockInletsOutletsCollection()
@@ -1502,6 +1587,36 @@ class MockStudy:
     def GetPhysics(self) -> MockPhysics:
         """Return the physics settings of the study."""
         return self._physics
+
+    def GetSphSettings(self) -> MockSphSettings:
+        """Return the SPH settings of the study."""
+        return self._sph_settings
+
+    def GetGeometryCollection(self) -> MockGeometryCollection:
+        """Return the geometry collection of the study."""
+        return MockGeometryCollection(self)
+
+    def _geometry_bounding_box(self) -> Any:
+        """Return the bounding box of the geometries of the study."""
+        import numpy as np
+
+        if not self._walls:
+            return np.zeros((2, 3))
+        boxes = [wall.GetBoundingBox() for wall in self._walls]
+        return np.array(
+            [
+                [min(box[0][axis] for box in boxes) for axis in range(3)],
+                [max(box[1][axis] for box in boxes) for axis in range(3)],
+            ]
+        )
+
+    def _remove_wall(self, name: str) -> None:
+        """Remove a wall from the study."""
+        for wall in list(self._walls):
+            if wall.GetName() == name:
+                self._walls.remove(wall)
+                return
+        raise KeyError(f"No geometry named {name!r}.")
 
     def GetMaterialCollection(self) -> MockMaterialCollection:
         """Return the material collection of the study."""
@@ -1717,13 +1832,39 @@ class MockStudy:
             return float(times[-1])
         return float(time_step)
 
+    def _particle_groups(self) -> list[dict[str, Any]]:
+        """Return the particle groups defined by the inlets of the study.
+
+        Each inlet that feeds a particle definition forms its own group, which
+        is what the Rocky ``Particle Group`` grid function reports.
+        """
+        groups: list[dict[str, Any]] = []
+        for index, inlet in enumerate(self._inlets):
+            particle = inlet.GetParticle()
+            if particle is None:
+                continue
+            properties = inlet.GetInputPropertiesList()
+            mass_flow = properties[0].GetMassFlowRate("kg/s") if properties else 0.0
+            sieve = max(particle.GetMinimumSize("m"), 1e-6)
+            particle_mass = PARTICLE_DENSITY * (4.0 / 3.0) * math.pi * (sieve / 2.0) ** 3
+            groups.append(
+                {
+                    "group": index,
+                    "particle": particle,
+                    "mass_flow_kg_s": mass_flow,
+                    "particle_mass": particle_mass,
+                    "sieve": sieve,
+                    "rate": mass_flow / particle_mass if particle_mass > 0 else 0.0,
+                }
+            )
+        return groups
+
     def _derived(self) -> dict[str, float]:
         """Return the derived flow quantities of the study."""
-        mass_flow_kg_s = 0.0
+        groups = self._particle_groups()
+        mass_flow_kg_s = sum(group["mass_flow_kg_s"] for group in groups)
         inlet_radius = DEFAULT_INLET_RADIUS
         for inlet in self._inlets:
-            properties = inlet.GetInputPropertiesList()[0]
-            mass_flow_kg_s += properties.GetMassFlowRate("kg/s")
             surface = inlet.GetEntryPoint()
             if isinstance(surface, MockSurface):
                 inlet_radius = max(surface.GetMaxRadius("m"), 1e-6)
@@ -1733,11 +1874,7 @@ class MockStudy:
         volumetric_flow = mass_flow_kg_s / BULK_DENSITY if mass_flow_kg_s else 0.0
         velocity = volumetric_flow / area if area > 0 else 0.0
 
-        sieve = DEFAULT_SIEVE_SIZE
-        if self._particles:
-            sieve = max(self._particles[0].GetMinimumSize("m"), 1e-6)
-        particle_mass = PARTICLE_DENSITY * (4.0 / 3.0) * math.pi * (sieve / 2.0) ** 3
-        rate = mass_flow_kg_s / particle_mass if particle_mass > 0 else 0.0
+        rate = sum(group["rate"] for group in groups)
 
         min_corner, max_corner = self._domain.GetCoordinateLimitsMinMax()
         domain_length = max(max_corner[0] - min_corner[0], 1e-6)
@@ -1757,6 +1894,43 @@ class MockStudy:
         transit = derived["transit"]
         held = min(time, transit) if transit != math.inf else time
         return derived["rate"] * held
+
+    def _particle_property_array(self, name: str, time: float, count: int) -> Any:
+        """Return the per-particle array of a particle property grid function."""
+        import numpy as np
+
+        rows = []
+        for index in range(count):
+            group = self._group_of_particle(index, count)
+            if name == "Particle Group":
+                rows.append([float(group.get("group", 0))])
+            elif name == "Particle Mass":
+                rows.append([float(group.get("particle_mass", 0.0))])
+            else:  # Particle Size
+                rows.append([float(group.get("sieve", DEFAULT_SIEVE_SIZE))])
+        return np.array(rows, dtype=float) if rows else np.zeros((0, 1))
+
+    def _group_of_particle(self, index: int, count: int) -> dict[str, Any]:
+        """Return the group of the particle at ``index``.
+
+        The particles are grouped in the order the groups were defined, which
+        is how the mock keeps the group and mass grid functions consistent.
+        """
+        groups = self._particle_groups()
+        if not groups:
+            return {}
+        per_group = [max(int(group["rate"] * 1.0), 0) for group in groups]
+        if sum(per_group) == 0:
+            per_group = [count // len(groups) + 1] * len(groups)
+        total = sum(per_group)
+        scaled = [max(int(round(per_group[i] * count / total)), 0) for i in range(len(groups))]
+        scaled[-1] += count - sum(scaled)
+        cursor = 0
+        for position, group in enumerate(groups):
+            if index < cursor + scaled[position]:
+                return group
+            cursor += scaled[position]
+        return groups[-1]
 
     def _curve_data(
         self, curve_name: str

@@ -27,10 +27,10 @@ Rocky study, run it, and read the results.
 
 | | |
 |---|---|
-| **Version** | 0.2.0 |
-| **Tools** | 41 in 6 tool sets (session, project, setup, simulation, post-processing, scripting) |
+| **Version** | 0.3.0 |
+| **Tools** | 49 in 6 tool sets (session, project, setup, simulation, post-processing, scripting) |
 | **Transport** | `stdio` (default) and `http` |
-| **Verified** | Full workflow end-to-end over a real MCP stdio handshake, 111 automated tests |
+| **Verified** | Full workflow end-to-end over a real MCP stdio handshake, 132 automated tests |
 | **Requires** | Python ≥ 3.12, `ansys-common-mcp`, `ansys-rocky-core` |
 | **Real solver** | Needs a locally installed + licensed **Ansys Rocky 2024 R2 or newer** |
 
@@ -201,7 +201,9 @@ register the server, or edit `~/.minimax/mcp.json`.
 | `rocky_create_outlet` | Create an outlet on a surface. |
 | `rocky_create_conveyor` | Create a feed or receiving conveyor. |
 | `rocky_set_physics` | Gravity and the contact models (adhesion, friction, restitution, …). |
-| `rocky_create_material` | Create a solid material with its physical properties. |
+| `rocky_set_sph_settings` | Enable SPH and bind its fluid material. |
+| `rocky_create_fluid_inlet` | Create a fluid inlet with a velocity or mass flow. |
+| `rocky_create_material` | Create a solid or fluid material with its physical properties. |
 | `rocky_set_material_interaction` | Friction, restitution and adhesion between two materials. |
 | `rocky_set_domain` | Domain limits, periodicity and boundary-limit behaviour. |
 | `rocky_set_simulation_settings` | Duration, output interval, processors, execution mode, target. |
@@ -223,10 +225,16 @@ register the server, or edit `~/.minimax/mcp.json`.
 | `rocky_list_grid_functions` | List the available grid functions. |
 | `rocky_get_grid_function_stats` | Min/max of a grid function over the time set. |
 | `rocky_create_selection` | Create a cylinder or cube selection process. |
+| `rocky_create_cube_process` | Create a cube selection process. |
+| `rocky_create_property_process` | Filter the elements of a grid function. |
+| `rocky_create_eulerian_statistics` | Bin the particles into cells for a cell-wise analysis. |
 | `rocky_list_processes` | List user processes and registered objects. |
 | `rocky_list_output_properties` | Discover the available curves and output properties. |
 | `rocky_get_time_set` | The computed time steps. |
+| `rocky_list_geometries` | The imported walls and their bounding box. |
+| `rocky_get_geometry_grid_functions` | The grid functions of a geometry and their location. |
 | `rocky_export_results` | Export particle shapes, geometry, geometry loads or FEM forces. |
+| `rocky_export_geometry_data` | The per-node and per-cell data of a wall. |
 | `rocky_export_particle_data` | Per-particle data to CSV, like the official Rocky script. |
 
 ### Scripting
@@ -323,19 +331,22 @@ src/ansys_rocky_mcp/
 ├── session.py           RockySession: lazy connection, object registry
 ├── config.py            RockyConfig: CLI / environment resolution
 ├── registry.py          ObjectRegistry: stable ids for Rocky API objects
+├── py.typed             Marker for type checkers
 ├── backends/
 │   ├── base.py          RockyBackend interface + BackendStatus
 │   ├── pyrocky_backend.py   Real Rocky via ansys-rocky-core
 │   ├── mock_backend.py      In-memory Rocky simulator (project, study, entities)
-│   └── mock_entities.py     Mock physics, materials, collections, conveyors
+│   └── mock_entities.py     Mock physics, materials, SPH, collections, conveyors
 └── tools/
     ├── session_tools.py     status / connect / disconnect
     ├── project_tools.py     project lifecycle, study description, study info
     ├── setup_tools.py       geometry, particles, inlets, boundaries, domain, motion
     ├── physics_tools.py     gravity and the contact models
     ├── material_tools.py    materials and material interactions
+    ├── sph_tools.py        SPH settings and fluid inlets
     ├── run_tools.py         start / poll / wait
-    ├── results_tools.py     curves, grid functions, selections, Python escape hatch
+    ├── results_tools.py     curves, grid functions, selections, analysis processes
+    ├── geometry_tools.py    geometry listing and grid function export
     └── export_tools.py      output property discovery and result export
 ```
 
@@ -375,6 +386,10 @@ the server running as a subprocess.
 .venv/Scripts/python.exe scripts/audit_api_calls.py
 .venv/Scripts/python.exe scripts/register_clients.py --backend mock
 ```
+
+A GitHub Actions workflow runs the tests on Python 3.12 and 3.13, lints, audits
+the Rocky API calls, checks that the committed API index is current, and builds
+and checks the distributions.
 
 `data/rocky_api_methods.json` is the committed index of the upstream Rocky API
 (1703 method names across 141 classes), generated from the `ansys/pyrocky` stubs.

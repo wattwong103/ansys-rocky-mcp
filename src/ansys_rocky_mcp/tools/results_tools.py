@@ -11,6 +11,7 @@ from ansys_rocky_mcp.tools._common import (
     envelope,
     get_context,
     get_session,
+    record_command,
     require_study,
     require_user_process_collection,
     time_set_values,
@@ -346,12 +347,243 @@ async def rocky_custom_plot(ctx: Context, plot_code: str, timeout: int = 60) -> 
     return create_custom_plot(ctx, plot_code, timeout=timeout)
 
 
+async def rocky_create_cube_process(
+    ctx: Context,
+    source_id: str | None = None,
+    name: str | None = None,
+    size: list[float] | None = None,
+    center: list[float] | None = None,
+    unit: str = "m",
+) -> dict[str, Any]:
+    """Create a cube selection process.
+
+    A selection restricts the results to a region of the domain, the way the
+    cylinder selection does.
+
+    Parameters
+    ----------
+    source_id : str | None, default: None
+        Identifier of the process the selection reads from. Defaults to the
+        particles of the study.
+    name : str | None, default: None
+        Name of the selection.
+    size : list[float] | None, default: None
+        Size of the cube as ``[x, y, z]``.
+    center : list[float] | None, default: None
+        Center of the cube as ``[x, y, z]``.
+    unit : str, default: "m"
+        Unit of the size and the center.
+
+    """
+    session = get_session(ctx)
+    study = require_study(session)
+    processes = require_user_process_collection(session)
+
+    parent = study.GetParticles()
+    if source_id is not None:
+        try:
+            parent = session.registry.resolve(source_id)
+        except KeyError as exc:
+            raise ToolError(str(exc)) from exc
+
+    try:
+        selection = processes.CreateCubeProcess(parent, name=name)
+    except Exception as exc:
+        raise ToolError(f"Could not create the cube selection: {exc}") from exc
+
+    try:
+        if size is not None:
+            values = list(size)
+            while len(values) < 3:
+                values.append(values[-1])
+            selection.SetSize(values[0], values[1], values[2], unit=unit)
+        if center is not None:
+            values = list(center)
+            while len(values) < 3:
+                values.append(values[-1])
+            selection.SetCenter(values[0], values[1], values[2], unit=unit)
+    except Exception as exc:
+        raise ToolError(f"Could not size the cube selection: {exc}") from exc
+
+    ident = session.registry.add(
+        "selection",
+        selection,
+        label=name or "Cube selection",
+        meta={"kind": "cube"},
+    )
+    record_command(ctx, "CREATE CUBE SELECTION")
+    return envelope(
+        session,
+        message="Created a cube selection.",
+        selection_id=ident,
+        kind="cube",
+        name=getattr(selection, "GetName", lambda: name or "")(),
+    )
+
+
+async def rocky_create_property_process(
+    ctx: Context,
+    grid_function: str,
+    source_id: str | None = None,
+    name: str | None = None,
+    filter_type: str = "Range",
+    min_value: float | None = None,
+    max_value: float | None = None,
+    cut_value: float | None = None,
+) -> dict[str, Any]:
+    """Create a property (filter) process on a grid function.
+
+    A property process keeps the elements whose grid function value falls in
+    a range, or whose value equals a single cut value. The official Rocky
+    mixing script builds its per-group analysis on top of one.
+
+    Parameters
+    ----------
+    grid_function : str
+        Name of the grid function to filter on, for example ``"Particle Group"``.
+    source_id : str | None, default: None
+        Identifier of the process the filter reads from. Defaults to the
+        particles of the study.
+    name : str | None, default: None
+        Name of the process.
+    filter_type : str, default: "Range"
+        Either ``"Range"`` (filter between the min and max value) or
+        ``"Value"`` (filter on a single cut value).
+    min_value : float | None, default: None
+        Lower bound of the range.
+    max_value : float | None, default: None
+        Upper bound of the range.
+    cut_value : float | None, default: None
+        The single value to keep, for a ``"Value"`` filter.
+
+    """
+    session = get_session(ctx)
+    study = require_study(session)
+    processes = require_user_process_collection(session)
+
+    filter_type = filter_type.strip().capitalize()
+    if filter_type not in ("Range", "Value"):
+        raise ToolError(f"Unknown filter type {filter_type!r}. Expected 'Range' or 'Value'.")
+
+    parent = study.GetParticles()
+    if source_id is not None:
+        try:
+            parent = session.registry.resolve(source_id)
+        except KeyError as exc:
+            raise ToolError(str(exc)) from exc
+
+    try:
+        process = processes.CreatePropertyProcess(parent, name=name)
+    except Exception as exc:
+        raise ToolError(f"Could not create the property process: {exc}") from exc
+
+    try:
+        process.SetPropertyGridFunction(grid_function)
+        process.SetType(filter_type)
+        if min_value is not None:
+            process.SetMinValue(min_value)
+        if max_value is not None:
+            process.SetMaxValue(max_value)
+        if cut_value is not None:
+            process.SetCutValue(cut_value)
+    except Exception as exc:
+        raise ToolError(f"Could not configure the property process: {exc}") from exc
+
+    ident = session.registry.add(
+        "selection",
+        process,
+        label=name or f"Property filter on {grid_function}",
+        meta={"kind": "property", "grid_function": grid_function},
+    )
+    record_command(ctx, f"CREATE PROPERTY PROCESS {grid_function}")
+    return envelope(
+        session,
+        message=f"Created a property process on {grid_function!r}.",
+        selection_id=ident,
+        grid_function=grid_function,
+        filter_type=filter_type,
+        name=getattr(process, "GetName", lambda: name or "")(),
+    )
+
+
+async def rocky_create_eulerian_statistics(
+    ctx: Context,
+    source_id: str | None = None,
+    divisions: list[int] | None = None,
+    name: str | None = None,
+) -> dict[str, Any]:
+    """Create an Eulerian statistics process.
+
+    Eulerian statistics bin the particles of the parent process into a
+    regular grid and report the particle quantities per cell. This is the
+    Rocky-native way to analyse a region cell by cell, and it is what the
+    official Rocky mixing script builds on.
+
+    Parameters
+    ----------
+    source_id : str | None, default: None
+        Identifier of the process the statistics read from. Defaults to the
+        particles of the study.
+    divisions : list[int] | None, default: None
+        Number of divisions along X, Y and Z.
+    name : str | None, default: None
+        Name of the process.
+
+    """
+    session = get_session(ctx)
+    study = require_study(session)
+    processes = require_user_process_collection(session)
+
+    parent = study.GetParticles()
+    if source_id is not None:
+        try:
+            parent = session.registry.resolve(source_id)
+        except KeyError as exc:
+            raise ToolError(str(exc)) from exc
+
+    try:
+        process = processes.CreateEulerianStatistics(parent, name=name)
+    except Exception as exc:
+        raise ToolError(f"Could not create the Eulerian statistics process: {exc}") from exc
+
+    if divisions is not None:
+        if len(divisions) != 3:
+            raise ToolError(f"divisions must have three values (x, y, z), got {len(divisions)}.")
+        try:
+            process.SetDivisions(tuple(int(value) for value in divisions))
+        except Exception as exc:
+            raise ToolError(f"Could not set the divisions: {exc}") from exc
+
+    ident = session.registry.add(
+        "selection",
+        process,
+        label=name or "Eulerian statistics",
+        meta={"kind": "eulerian_statistics"},
+    )
+    record_command(ctx, "CREATE EULERIAN STATISTICS")
+    return envelope(
+        session,
+        message="Created an Eulerian statistics process.",
+        selection_id=ident,
+        divisions=list(process.GetDivisions()) if hasattr(process, "GetDivisions") else None,
+        available_operations=(
+            list(process.GetAvailableOperations())
+            if hasattr(process, "GetAvailableOperations")
+            else []
+        ),
+        name=getattr(process, "GetName", lambda: name or "")(),
+    )
+
+
 def register(mcp: Any) -> None:
     """Register the results tools on the MCP server."""
     mcp.tool(tags={SET_POST_PROCESSING})(rocky_get_curve)
     mcp.tool(tags={SET_POST_PROCESSING})(rocky_list_grid_functions)
     mcp.tool(tags={SET_POST_PROCESSING})(rocky_get_grid_function_stats)
     mcp.tool(tags={SET_POST_PROCESSING})(rocky_create_selection)
+    mcp.tool(tags={SET_POST_PROCESSING})(rocky_create_cube_process)
+    mcp.tool(tags={SET_POST_PROCESSING})(rocky_create_property_process)
+    mcp.tool(tags={SET_POST_PROCESSING})(rocky_create_eulerian_statistics)
     mcp.tool(tags={SET_POST_PROCESSING})(rocky_list_processes)
     mcp.tool(tags={SET_POST_PROCESSING})(rocky_get_time_set)
     mcp.tool(tags={SET_SCRIPTING})(rocky_run_python)

@@ -4,7 +4,7 @@ build-backend = "flit_core.buildapi"
 
 [project]
 name = "ansys-rocky-mcp"
-version = "0.2.0"
+version = "0.3.0"
 description = "Model Context Protocol (MCP) server for Ansys Rocky discrete element method (DEM) simulations."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -43,6 +43,9 @@ Documentation = "https://github.com/ansys/ansys-rocky-mcp/blob/main/README.md"
 
 [tool.flit.module]
 name = "ansys_rocky_mcp"
+
+[tool.flit.sdist]
+include = ["tests/", "docs/", "scripts/", "data/", "CHANGELOG.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

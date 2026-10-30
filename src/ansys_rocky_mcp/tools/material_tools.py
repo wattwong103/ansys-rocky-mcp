@@ -16,33 +16,39 @@ __all__ = ["register"]
 async def rocky_create_material(
     ctx: Context,
     name: str,
+    kind: str = "solid",
     density: float | None = None,
     current_density: float | None = None,
     youngs_modulus: float | None = None,
     poisson_ratio: float | None = None,
     specific_heat: float | None = None,
     thermal_conductivity: float | None = None,
+    viscosity: float | None = None,
     use_bulk_density: bool | None = None,
     bulk_density: float | None = None,
 ) -> dict[str, Any]:
-    """Create a solid material for the study.
+    """Create a solid or fluid material for the study.
 
     Parameters
     ----------
     name : str
         Name of the material. It is how particles and boundaries refer to it.
+    kind : str, default: "solid"
+        Either ``"solid"`` (the DEM particles) or ``"fluid"`` (the SPH fluid).
     density : float | None, default: None
         Density of the material in kg/m3.
     current_density : float | None, default: None
         Current density in kg/m3, used by the electrical models.
     youngs_modulus : float | None, default: None
-        Young's modulus in N/m2.
+        Young's modulus in N/m2. Solids only.
     poisson_ratio : float | None, default: None
-        Poisson's ratio.
+        Poisson's ratio. Solids only.
     specific_heat : float | None, default: None
         Specific heat in J/kg.K.
     thermal_conductivity : float | None, default: None
         Thermal conductivity in W/m.K.
+    viscosity : float | None, default: None
+        Viscosity in Pa.s. Fluids only.
     use_bulk_density : bool | None, default: None
         Whether the bulk density is used instead of the solid density.
     bulk_density : float | None, default: None
@@ -51,13 +57,20 @@ async def rocky_create_material(
     """
     session = get_session(ctx)
     study = require_study(session)
+    kind = kind.strip().lower()
+    if kind not in ("solid", "fluid"):
+        raise ToolError(f"Unknown material kind {kind!r}. Expected 'solid' or 'fluid'.")
+
     try:
         collection = study.GetMaterialCollection()
     except Exception as exc:
         raise ToolError(f"Could not read the material collection: {exc}") from exc
 
     try:
-        material = collection.AddSolidMaterial()
+        if kind == "fluid":
+            material = collection.AddFluidMaterial()
+        else:
+            material = collection.AddSolidMaterial()
     except Exception as exc:
         raise ToolError(f"Could not create the material: {exc}") from exc
 
@@ -65,34 +78,37 @@ async def rocky_create_material(
         material.SetName(name)
         if density is not None:
             material.SetDensity(density, "kg/m3")
-        if current_density is not None:
+        if current_density is not None and kind == "solid":
             material.SetCurrentDensity(current_density, "kg/m3")
-        if youngs_modulus is not None:
+        if youngs_modulus is not None and kind == "solid":
             material.SetYoungsModulus(youngs_modulus, "N/m2")
-        if poisson_ratio is not None:
+        if poisson_ratio is not None and kind == "solid":
             material.SetPoissonRatio(poisson_ratio)
         if specific_heat is not None:
             material.SetSpecificHeat(specific_heat, "J/kg.K")
         if thermal_conductivity is not None:
             material.SetThermalConductivity(thermal_conductivity, "W/m.K")
-        if use_bulk_density is not None:
+        if viscosity is not None and kind == "fluid":
+            material.SetViscosity(viscosity, "Pa.s")
+        if use_bulk_density is not None and kind == "solid":
             material.SetUseBulkDensity(use_bulk_density)
-        if bulk_density is not None:
+        if bulk_density is not None and kind == "solid":
             material.SetBulkDensity(bulk_density, "kg/m3")
     except Exception as exc:
         raise ToolError(f"Could not configure the material {name!r}: {exc}") from exc
 
-    ident = session.registry.add("material", material, label=name, meta={"name": name})
-    record_command(ctx, f"CREATE MATERIAL {name}")
+    ident = session.registry.add(
+        "material", material, label=name, meta={"name": name, "kind": kind}
+    )
+    record_command(ctx, f"CREATE MATERIAL {name} ({kind})")
 
     return envelope(
         session,
-        message=f"Created the material {name!r}.",
+        message=f"Created the {kind} material {name!r}.",
         material_id=ident,
         name=name,
+        kind=kind,
         density=material.GetDensity("kg/m3"),
-        youngs_modulus=material.GetYoungsModulus("N/m2"),
-        poisson_ratio=material.GetPoissonRatio(),
     )
 
 

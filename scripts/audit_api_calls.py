@@ -40,6 +40,14 @@ INHERITED = {
     "GetMin",
     "GetAverage",
     "GetUserProcess",
+    # kraken20 KAGrid grid function interface.
+    "GetLocation",
+    "GetNumberOfElements",
+    # Geometry base class: the official Rocky boundary and mixing scripts
+    # read the node count, the grid function presence and the bounding box
+    # of a geometry.
+    "HasGridFunction",
+    "GetBoundingBox",
 }
 
 CALL = re.compile(

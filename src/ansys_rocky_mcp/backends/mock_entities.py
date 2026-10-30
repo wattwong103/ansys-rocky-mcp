@@ -27,6 +27,12 @@ from typing import Any
 
 __all__ = [
     "MockConveyor",
+    "MockEulerianGridFunction",
+    "MockEulerianStatistics",
+    "MockFilterProcess",
+    "MockFluidInlet",
+    "MockFluidMaterial",
+    "MockGeometryCollection",
     "MockInletsOutletsCollection",
     "MockMaterialCollection",
     "MockMaterialsInteraction",
@@ -36,6 +42,7 @@ __all__ = [
     "MockSizeDistribution",
     "MockSizeDistributionList",
     "MockSolidMaterial",
+    "MockSphSettings",
     "MockTimeSet",
 ]
 
@@ -569,9 +576,18 @@ class MockMaterialCollection:
         self._items.append(material)
         return material
 
-    def AddFluidMaterial(self) -> Any:
-        """Create a new fluid material (not modelled by the mock)."""
-        raise NotImplementedError("The mock backend does not model fluid materials.")
+    def AddFluidMaterial(self) -> MockFluidMaterial:
+        """Create a new fluid material."""
+        material = MockFluidMaterial(f"Fluid {len(self._items) + 1}")
+        self._items.append(material)
+        return material
+
+    def GetFluidMaterial(self, name: str) -> MockFluidMaterial | None:
+        """Return a fluid material by name."""
+        for material in self._items:
+            if isinstance(material, MockFluidMaterial) and material.GetName() == name:
+                return material
+        return None
 
     def GetSolidMaterial(self, name: str) -> MockSolidMaterial | None:
         """Return a solid material by name."""
@@ -786,6 +802,12 @@ class MockInletsOutletsCollection:
         """Create a new volumetric inlet (not modelled by the mock)."""
         raise NotImplementedError("The mock backend does not model volumetric inlets.")
 
+    def AddFluidInlet(self) -> Any:
+        """Create a new fluid inlet."""
+        inlet = MockFluidInlet()
+        self._inlets.append(inlet)
+        return inlet
+
     def AddCustomInput(self) -> Any:
         """Create a new custom input (not modelled by the mock)."""
         raise NotImplementedError("The mock backend does not model custom inputs.")
@@ -808,6 +830,518 @@ class MockInletsOutletsCollection:
     def __iter__(self):
         """Iterate over the inlets and outlets."""
         return iter([*self._inlets, *self._outlets])
+
+
+class MockFluidMaterial:
+    """Stand-in for a Rocky fluid material."""
+
+    def __init__(self, name: str = "Fluid") -> None:
+        """Initialize the fluid material."""
+        self._name = name
+        self._density = 1000.0
+        self._viscosity = 0.001
+        self._specific_heat = 10.0
+        self._thermal_conductivity = 100.0
+        self._rheological_model_type = "newtonian"
+
+    def GetName(self) -> str:
+        """Return the material name."""
+        return self._name
+
+    def SetName(self, value: str) -> None:
+        """Set the material name."""
+        self._name = value
+
+    def GetClassName(self) -> str:
+        """Return the Rocky class name of the material."""
+        return "RAFluidMaterial"
+
+    def GetDensity(self, unit: str | None = None) -> float:
+        """Return the density."""
+        return self._density
+
+    def SetDensity(self, value: float, unit: str | None = None) -> None:
+        """Set the density."""
+        self._density = float(value)
+
+    def GetViscosity(self, unit: str | None = None) -> float:
+        """Return the viscosity."""
+        return self._viscosity
+
+    def SetViscosity(self, value: float, unit: str | None = None) -> None:
+        """Set the viscosity."""
+        self._viscosity = float(value)
+
+    def GetSpecificHeat(self, unit: str | None = None) -> float:
+        """Return the specific heat."""
+        return self._specific_heat
+
+    def SetSpecificHeat(self, value: float, unit: str | None = None) -> None:
+        """Set the specific heat."""
+        self._specific_heat = float(value)
+
+    def GetThermalConductivity(self, unit: str | None = None) -> float:
+        """Return the thermal conductivity."""
+        return self._thermal_conductivity
+
+    def SetThermalConductivity(self, value: float, unit: str | None = None) -> None:
+        """Set the thermal conductivity."""
+        self._thermal_conductivity = float(value)
+
+    def GetRheologicalModelType(self) -> str:
+        """Return the rheological model type."""
+        return self._rheological_model_type
+
+    def SetRheologicalModelType(self, value: str) -> None:
+        """Set the rheological model type."""
+        self._rheological_model_type = value
+
+    def GetValidRheologicalModelTypeValues(self) -> list[str]:
+        """Return the supported rheological model types."""
+        return ["newtonian", "herschel_bulkley"]
+
+
+class MockSphSettings:
+    """Stand-in for the Rocky SPH settings of a study."""
+
+    def __init__(self) -> None:
+        """Initialize the SPH settings."""
+        self._enabled = False
+        self._fluid_material: Any = None
+        self._eulerian_solution_enabled = False
+        self._atmosphere_pressure = 101325.0
+        self._kernel_type = "cubic"
+        self._solver = "default"
+
+    def GetClassName(self) -> str:
+        """Return the Rocky class name of the SPH settings."""
+        return "RASPHSettings"
+
+    def GetEnabled(self) -> bool:
+        """Return whether SPH is enabled."""
+        return self._enabled
+
+    def SetEnabled(self, value: bool) -> None:
+        """Enable or disable SPH."""
+        self._enabled = bool(value)
+
+    def GetFluidMaterial(self) -> Any:
+        """Return the fluid material used by SPH."""
+        return self._fluid_material
+
+    def SetFluidMaterial(self, value: Any) -> None:
+        """Set the fluid material used by SPH."""
+        self._fluid_material = value
+
+    def GetEulerianSolutionEnabled(self) -> bool:
+        """Return whether the Eulerian solution is enabled."""
+        return self._eulerian_solution_enabled
+
+    def SetEulerianSolutionEnabled(self, value: bool) -> None:
+        """Enable or disable the Eulerian solution."""
+        self._eulerian_solution_enabled = bool(value)
+
+    def EnableEulerianSolution(self) -> None:
+        """Enable the Eulerian solution."""
+        self._eulerian_solution_enabled = True
+
+    def DisableEulerianSolution(self) -> None:
+        """Disable the Eulerian solution."""
+        self._eulerian_solution_enabled = False
+
+    def GetAtmosphericPressure(self, unit: str | None = None) -> float:
+        """Return the atmospheric pressure."""
+        return self._atmosphere_pressure
+
+    def SetAtmosphericPressure(self, value: float, unit: str | None = None) -> None:
+        """Set the atmospheric pressure."""
+        self._atmosphere_pressure = float(value)
+
+    def GetKernelType(self) -> str:
+        """Return the SPH kernel type."""
+        return self._kernel_type
+
+    def SetKernelType(self, value: str) -> None:
+        """Set the SPH kernel type."""
+        self._kernel_type = value
+
+    def GetSolver(self) -> str:
+        """Return the SPH solver."""
+        return self._solver
+
+    def SetSolver(self, value: str) -> None:
+        """Set the SPH solver."""
+        self._solver = value
+
+
+class MockFluidInlet:
+    """Stand-in for a Rocky fluid inlet."""
+
+    def __init__(self) -> None:
+        """Initialize the fluid inlet."""
+        self._name = "Fluid Inlet"
+        self._entry_point: Any = None
+        self._boundary_condition = "velocity"
+        self._velocity = 0.0
+        self._temperature = 20.0
+        self._start_time = 0.0
+        self._stop_time = 0.0
+        self._injection_duration = 0.0
+        self._mass_flow_kg_s = 0.0
+
+    def GetClassName(self) -> str:
+        """Return the Rocky class name of the fluid inlet."""
+        return "RAFluidInlet"
+
+    def GetName(self) -> str:
+        """Return the inlet name."""
+        return self._name
+
+    def SetName(self, value: str) -> None:
+        """Set the inlet name."""
+        self._name = value
+
+    def GetEntryPoint(self) -> Any:
+        """Return the entry point of the inlet."""
+        return self._entry_point
+
+    def SetEntryPoint(self, value: Any) -> None:
+        """Set the entry point of the inlet."""
+        self._entry_point = value
+
+    def GetBoundaryCondition(self) -> str:
+        """Return the boundary condition of the inlet."""
+        return self._boundary_condition
+
+    def SetBoundaryCondition(self, value: str) -> None:
+        """Set the boundary condition of the inlet."""
+        self._boundary_condition = value
+
+    def GetValidBoundaryConditionValues(self) -> list[str]:
+        """Return the supported boundary conditions."""
+        return ["velocity", "mass_flow", "pressure"]
+
+    def GetVelocity(self, unit: str | None = None) -> float:
+        """Return the inlet velocity."""
+        return self._velocity
+
+    def SetVelocity(self, value: float, unit: str | None = None) -> None:
+        """Set the inlet velocity."""
+        self._velocity = float(value)
+
+    def GetTemperature(self, unit: str | None = None) -> float:
+        """Return the inlet temperature."""
+        return self._temperature
+
+    def SetTemperature(self, value: float, unit: str | None = None) -> None:
+        """Set the inlet temperature."""
+        self._temperature = float(value)
+
+    def GetStartTime(self, unit: str | None = None) -> float:
+        """Return the start time of the injection."""
+        return self._start_time
+
+    def SetStartTime(self, value: float, unit: str | None = None) -> None:
+        """Set the start time of the injection."""
+        self._start_time = float(value)
+
+    def GetStopTime(self, unit: str | None = None) -> float:
+        """Return the stop time of the injection."""
+        return self._stop_time
+
+    def SetStopTime(self, value: float, unit: str | None = None) -> None:
+        """Set the stop time of the injection."""
+        self._stop_time = float(value)
+
+    def GetInjectionDuration(self, unit: str | None = None) -> float:
+        """Return the injection duration."""
+        return self._injection_duration
+
+    def SetInjectionDuration(self, value: float, unit: str | None = None) -> None:
+        """Set the injection duration."""
+        self._injection_duration = float(value)
+
+    def GetMassFlowRate(self, unit: str | None = None) -> float:
+        """Return the inlet mass flow rate."""
+        return self._mass_flow_kg_s
+
+    def SetMassFlowRate(self, value: float, unit: str | None = None) -> None:
+        """Set the inlet mass flow rate."""
+        self._mass_flow_kg_s = float(value)
+
+
+class MockGeometryCollection:
+    """Stand-in for the Rocky geometry collection of a study."""
+
+    def __init__(self, study: Any) -> None:
+        """Initialize the collection bound to a study."""
+        self._study = study
+
+    def GetClassName(self) -> str:
+        """Return the Rocky class name of the collection."""
+        return "RAGeometryCollection"
+
+    def GetGeometryNames(self) -> list[str]:
+        """Return the names of the geometries."""
+        return [wall.GetName() for wall in self._study._walls]
+
+    def GetGeometry(self, name: str) -> Any:
+        """Return a geometry by name."""
+        for wall in self._study._walls:
+            if wall.GetName() == name:
+                return wall
+        raise KeyError(f"No geometry named {name!r}.")
+
+    def GetBoundingBox(self) -> Any:
+        """Return the bounding box of the geometries."""
+        return self._study._geometry_bounding_box()
+
+    def RemoveGeometry(self, name: str) -> None:
+        """Remove a geometry from the collection."""
+        self._study._remove_wall(name)
+
+    def __len__(self) -> int:
+        """Return the number of geometries."""
+        return len(self._study._walls)
+
+    def __iter__(self):
+        """Iterate over the geometries."""
+        return iter(self._study._walls)
+
+    def __getitem__(self, index: int) -> Any:
+        """Return a geometry by index."""
+        return self._study._walls[index]
+
+
+class MockGeometryGridFunction:
+    """Stand-in for a grid function on a Rocky geometry.
+
+    Geometry grid functions are either *nodal* (one value per node) or
+    *cell* (one value per triangle), which is what the Rocky boundary
+    export script distinguishes.
+    """
+
+    def __init__(self, geometry: Any, name: str, location: str, count: int) -> None:
+        """Initialize the grid function."""
+        self._geometry = geometry
+        self._name = name
+        self._location = location
+        self._count = count
+
+    def GetName(self) -> str:
+        """Return the grid function name."""
+        return self._name
+
+    def GetLocation(self) -> str:
+        """Return the location of the grid function (``node`` or ``cell``)."""
+        return self._location
+
+    def GetNumberOfElements(self) -> int:
+        """Return the number of nodes or cells."""
+        return self._count
+
+    def GetArray(self, time_step: Any = "current", **kwargs: Any) -> Any:
+        """Return the values of the grid function."""
+        import numpy as np
+
+        values = []
+        for index in range(self._count):
+            if self._name.endswith(": X"):
+                values.append([float(index) * 0.1])
+            elif self._name.endswith(": Y"):
+                values.append([float(index) * 0.05])
+            elif self._name.endswith(": Z"):
+                values.append([0.0])
+            else:
+                values.append([float(index) * 0.01])
+        return np.array(values, dtype=float) if values else np.zeros((0, 1))
+
+    def GetMax(self, unit: str | None = None, time_step: Any = "current") -> float:
+        """Return the maximum value of the grid function."""
+        array = self.GetArray(time_step=time_step)
+        return float(array.max()) if array.size else 0.0
+
+    def GetMin(self, unit: str | None = None, time_step: Any = "current") -> float:
+        """Return the minimum value of the grid function."""
+        array = self.GetArray(time_step=time_step)
+        return float(array.min()) if array.size else 0.0
+
+
+class MockFilterProcess:
+    """Stand-in for a Rocky property (filter) process."""
+
+    def __init__(self, parent: Any = None) -> None:
+        """Initialize the filter process."""
+        self._parent = parent
+        self._name = "Property Process"
+        self._type = "Range"
+        self._mode = "Select"
+        self._min_value = 0.0
+        self._max_value = 0.0
+        self._cut_value = 0.0
+        self._property_grid_function: Any = None
+
+    def GetClassName(self) -> str:
+        """Return the Rocky class name of the filter process."""
+        return "RAFilterProcess"
+
+    def GetName(self) -> str:
+        """Return the process name."""
+        return self._name
+
+    def SetName(self, value: str) -> None:
+        """Set the process name."""
+        self._name = value
+
+    def GetType(self) -> str:
+        """Return the filter type."""
+        return self._type
+
+    def SetType(self, value: str) -> None:
+        """Set the filter type (``"Range"`` or ``"Value"``)."""
+        self._type = value
+
+    def GetMode(self) -> str:
+        """Return the filter mode."""
+        return self._mode
+
+    def SetMode(self, value: str) -> None:
+        """Set the filter mode (``"Cut"`` or ``"Select"``)."""
+        self._mode = value
+
+    def GetMinValue(self, unit: str | None = None) -> float:
+        """Return the minimum value of the range."""
+        return self._min_value
+
+    def SetMinValue(self, value: float, unit: str | None = None) -> None:
+        """Set the minimum value of the range."""
+        self._min_value = float(value)
+
+    def GetMaxValue(self, unit: str | None = None) -> float:
+        """Return the maximum value of the range."""
+        return self._max_value
+
+    def SetMaxValue(self, value: float, unit: str | None = None) -> None:
+        """Set the maximum value of the range."""
+        self._max_value = float(value)
+
+    def GetCutValue(self, unit: str | None = None) -> float:
+        """Return the cut value."""
+        return self._cut_value
+
+    def SetCutValue(self, value: float, unit: str | None = None) -> None:
+        """Set the cut value."""
+        self._cut_value = float(value)
+
+    def SetPropertyGridFunction(self, grid_function: Any) -> None:
+        """Set the grid function the filter works on."""
+        self._property_grid_function = grid_function
+
+    def GetPropertyGridFunction(self) -> Any:
+        """Return the grid function the filter works on."""
+        return self._property_grid_function
+
+
+class MockEulerianStatistics:
+    """Stand-in for a Rocky Eulerian statistics process.
+
+    Eulerian statistics bin the particles of the parent process into a
+    regular grid and report the particle quantities per cell.
+    """
+
+    def __init__(self, parent: Any = None, name: str = "Eulerian Statistics") -> None:
+        """Initialize the process."""
+        self._parent = parent
+        self._name = name
+        self._divisions = (10, 10, 10)
+        self._grid_functions: dict[str, MockEulerianGridFunction] = {}
+
+    def GetClassName(self) -> str:
+        """Return the Rocky class name of the process."""
+        return "RAEulerianStatistics"
+
+    def GetName(self) -> str:
+        """Return the process name."""
+        return self._name
+
+    def SetName(self, value: str) -> None:
+        """Set the process name."""
+        self._name = value
+
+    def GetDivisions(self) -> tuple[int, int, int]:
+        """Return the number of divisions along X, Y and Z."""
+        return self._divisions
+
+    def SetDivisions(self, divisions: tuple[int, int, int]) -> None:
+        """Set the number of divisions along X, Y and Z."""
+        self._divisions = tuple(int(value) for value in divisions)
+
+    def GetParticleGridFunctionNames(self) -> list[str]:
+        """Return the particle grid functions that can be summed."""
+        return ["Particle Mass", "Particle Size", "Particle Group", "Solid Fraction"]
+
+    def GetAvailableOperations(self) -> list[str]:
+        """Return the available summation operations."""
+        return ["Sum", "Average", "Minimum", "Maximum", "Standard Deviation"]
+
+    def CreateEulerianGridFunction(self, operation: str, grid_function: str) -> Any:
+        """Create a grid function that aggregates a particle grid function."""
+        function = MockEulerianGridFunction(self, f"{operation} of {grid_function}")
+        self._grid_functions[function.GetName()] = function
+        return function
+
+    def GetGridFunction(self, name: str) -> Any:
+        """Return a grid function of the process."""
+        function = self._grid_functions.get(name)
+        if function is None:
+            raise KeyError(
+                f"No Eulerian grid function {name!r}. Available: "
+                f"{', '.join(self._grid_functions) or '(none)'}."
+            )
+        return function
+
+    def GetGridFunctionNames(self) -> list[str]:
+        """Return the names of the Eulerian grid functions."""
+        return list(self._grid_functions)
+
+
+class MockEulerianGridFunction:
+    """Stand-in for a grid function of an Eulerian statistics process."""
+
+    def __init__(self, process: MockEulerianStatistics, name: str) -> None:
+        """Initialize the grid function."""
+        self._process = process
+        self._name = name
+
+    def GetName(self) -> str:
+        """Return the grid function name."""
+        return self._name
+
+    def GetLocation(self) -> str:
+        """Return the location of the grid function."""
+        return "cell"
+
+    def GetNumberOfElements(self) -> int:
+        """Return the number of cells."""
+        nx, ny, nz = self._process.GetDivisions()
+        return nx * ny * nz
+
+    def GetArray(self, time_step: Any = "current", **kwargs: Any) -> Any:
+        """Return the per-cell values of the grid function."""
+        import numpy as np
+
+        cells = self.GetNumberOfElements()
+        study = getattr(self._process, "_study", None)
+        total = 0.0
+        if study is not None:
+            try:
+                total = study._particle_count(study._resolve_time(time_step))
+            except Exception:
+                total = 0.0
+        values = np.zeros((cells, 1), dtype=float)
+        if cells:
+            values[:, 0] = total / cells
+        return values
 
 
 class MockSizeDistribution:

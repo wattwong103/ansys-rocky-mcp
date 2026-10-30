@@ -5,13 +5,17 @@
   "inherited": [
     "GetArray",
     "GetAverage",
+    "GetBoundingBox",
     "GetCurve",
+    "GetLocation",
     "GetMax",
     "GetMin",
+    "GetNumberOfElements",
     "GetNumberOfNodes",
     "GetNumpyCurve",
     "GetUserProcess",
-    "GetValues"
+    "GetValues",
+    "HasGridFunction"
   ],
   "methods": [
     "AddCube",

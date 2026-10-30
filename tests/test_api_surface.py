@@ -62,6 +62,16 @@ MOCK_MIRRORS: dict[str, tuple[str, ...]] = {
     "MockSizeDistribution": ("RASizeDistribution",),
     "MockSizeDistributionList": ("RASizeDistributionList",),
     "MockConveyor": ("RAFeedConveyor", "RAReceivingConveyor"),
+    "MockFluidMaterial": ("RAFluidMaterial",),
+    "MockSphSettings": ("RASPHSettings",),
+    "MockFluidInlet": ("RAFluidInlet",),
+    "MockGeometryCollection": ("RAGeometryCollection",),
+    "MockFilterProcess": ("RAFilterProcess",),
+    "MockEulerianStatistics": ("RAEulerianStatistics",),
+    # The grid function classes have no class of their own upstream; they
+    # implement the kraken20 KAGrid interface.
+    "MockEulerianGridFunction": (),
+    "MockGeometryGridFunction": (),
 }
 
 #: Methods that exist on a sci20/kraken20 base class the stubs only reference.
@@ -86,6 +96,21 @@ MOCK_ONLY: dict[str, set[str]] = {
         # the upstream grid process element inherits.
         "GetNumberOfNodes",
     },
+    # The kraken20 KAGrid interface a grid function exposes.
+    "MockEulerianGridFunction": {
+        "GetArray",
+        "GetLocation",
+        "GetName",
+        "GetNumberOfElements",
+    },
+    "MockGeometryGridFunction": {
+        "GetArray",
+        "GetLocation",
+        "GetMax",
+        "GetMin",
+        "GetName",
+        "GetNumberOfElements",
+    },
 }
 
 
@@ -95,9 +120,15 @@ def index() -> dict:
     return json.loads(INDEX.read_text(encoding="utf-8"))
 
 
+#: Methods that exist at runtime but are not declared in the upstream stubs.
+#: They come from base classes the stubs only reference.
+INHERITED: set[str] = set()
+
+
 @pytest.fixture(scope="module")
 def upstream_classes(index: dict) -> dict[str, set[str]]:
     """Return the upstream method names per class."""
+    INHERITED.update(index.get("inherited", []))
     return {name: set(methods) for name, methods in index["classes"].items()}
 
 
@@ -138,11 +169,10 @@ def test_mock_methods_belong_to_their_upstream_class(
     study, while upstream it belongs to the project.
     """
     mock = getattr(mock_entities, mock_class, None) or getattr(mock_backend, mock_class)
-    allowed: set[str] = set(EXTERNAL_BASE)
+    allowed: set[str] = set(EXTERNAL_BASE) | set(INHERITED)
     for mirror in mirrors:
         allowed |= upstream_classes.get(mirror, set())
     allowed |= MOCK_ONLY.get(mock_class, set())
-
     own = {name for name in dir(mock) if not name.startswith("_")}
     unexpected = sorted(own - allowed)
     assert not unexpected, (

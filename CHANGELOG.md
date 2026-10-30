@@ -5,6 +5,56 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this
 project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-10-30
+
+SPH, geometry analysis and the Rocky analysis processes.
+
+### Added
+
+**SPH (the fluid mode of Rocky)**
+
+- `rocky_create_material` now takes `kind`, so a fluid material can be created
+  with its viscosity, and `rocky_set_sph_settings` configures the SPH solver
+  (enabled, fluid material, Eulerian solution, atmospheric pressure, kernel).
+- `rocky_create_fluid_inlet` creates a fluid inlet with its boundary
+  condition, velocity, temperature and injection window.
+
+**Geometry analysis**
+
+- `rocky_list_geometries` lists the imported walls and the bounding box that
+  contains them, which is what the official Rocky mixing script uses to size
+  its analysis region.
+- `rocky_get_geometry_grid_functions` lists the grid functions of a geometry
+  with their location (nodal or cell).
+- `rocky_export_geometry_data` writes the per-node and per-cell values of a
+  geometry to CSV, the data of the official Rocky boundary export script.
+
+**Analysis processes**
+
+- `rocky_create_cube_process`, `rocky_create_property_process` and
+  `rocky_create_eulerian_statistics` create the processes that the official
+  Rocky scripts build their cell-wise analyses on: a property filter on a grid
+  function, and the Eulerian statistics that bin the particles into cells.
+
+### Changed
+
+- The mock backend gained the fluid material, SPH settings, fluid inlet,
+  geometry collection, property filter, cube and Eulerian statistics classes,
+  each mirroring its upstream counterpart exactly.
+- The guard in `tests/test_api_surface.py` checks every mock class, so the
+  mock cannot hide a call that does not exist in the real Rocky.
+- The mock particles are now grouped by the inlet that feeds them, so the
+  `Particle Group`, `Particle Mass` and `Particle Size` grid functions report
+  consistent per-particle values.
+
+### Infrastructure
+
+- A GitHub Actions workflow runs the tests on Python 3.12 and 3.13, lints,
+  checks the formatting, audits the Rocky API calls against the upstream
+  stubs, verifies that the committed API index is current, and builds and
+  checks the distributions.
+- The package ships a `py.typed` marker.
+
 ## [0.2.0] - 2026-10-30
 
 Study fidelity and Common MCP conformance.

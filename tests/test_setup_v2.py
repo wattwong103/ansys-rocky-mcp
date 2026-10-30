@@ -39,7 +39,7 @@ async def test_material_is_created_and_referenced(study: Client) -> None:
     )
     assert result.data["material_id"] == "material_1"
     assert result.data["density"] == pytest.approx(2700.0)
-    assert result.data["youngs_modulus"] == pytest.approx(5e10)
+    assert result.data["kind"] == "solid"
 
 
 async def test_material_interaction_is_applied(study: Client) -> None:
