@@ -64,6 +64,11 @@ jobs:
           python scripts/audit_api_calls.py --write-index
           git diff --exit-code data/rocky_api_methods.json
 
+      - name: Check that the tool reference is current
+        run: |
+          python scripts/generate_tool_reference.py --check
+          git diff --exit-code docs/tool-reference.md
+
   build:
     name: Build the distributions
     runs-on: ubuntu-latest
@@ -85,3 +90,6 @@ jobs:
 
       - name: Check the distributions
         run: twine check dist/*
+
+      - name: Check that the distributions carry the documentation
+        run: python scripts/check_sdist.py

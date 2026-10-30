@@ -53,7 +53,15 @@ Documentation = "https://github.com/ansys/ansys-rocky-mcp/blob/main/README.md"
 name = "ansys_rocky_mcp"
 
 [tool.flit.sdist]
-include = ["tests/", "docs/", "scripts/", "data/", "CHANGELOG.md"]
+include = [
+    "AGENTS.md",
+    "CHANGELOG.md",
+    "NOTICE",
+    "data/",
+    "docs/",
+    "scripts/",
+    "tests/",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -23,6 +23,7 @@ __all__ = [
     "ClientReport",
     "detect_clients",
     "register_all",
+    "remove_all",
     "verify_all",
 ]
 
@@ -301,6 +302,64 @@ def register_all(python: str | None = None, backend: str | None = None) -> list[
     if backend:
         _backend_override = backend
     return [client() for client in CLIENTS]
+
+
+def remove_all() -> list[ClientReport]:
+    """Remove the server from every client configuration.
+
+    Returns
+    -------
+    list[ClientReport]
+        One report per client.
+
+    """
+    reports = []
+    for name, path_function in _PATHS.items():
+        path = path_function()
+        report = ClientReport(name=name, path=path)
+        if not path.exists():
+            report.detail = "not installed"
+            reports.append(report)
+            continue
+
+        if path.suffix == ".toml":
+            text = path.read_text(encoding="utf-8")
+            kept: list[str] = []
+            skipping = False
+            removed = False
+            for line in text.splitlines(keepends=True):
+                stripped = line.strip()
+                if stripped.startswith("["):
+                    skipping = stripped == "[mcp_servers.ansys-rocky]"
+                    removed = removed or skipping
+                if not skipping:
+                    kept.append(line)
+            if removed:
+                shutil.copy2(path, path.with_suffix(path.suffix + ".bak"))
+                path.write_text("".join(kept).rstrip("\n") + "\n", encoding="utf-8")
+                report.changed = True
+            report.detail = "removed" if removed else "not registered"
+            reports.append(report)
+            continue
+
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError:
+            report.detail = "config is not plain JSON; left untouched"
+            reports.append(report)
+            continue
+
+        servers = data.get("mcpServers", {})
+        if "ansys-rocky" in servers:
+            del servers["ansys-rocky"]
+            shutil.copy2(path, path.with_suffix(path.suffix + ".bak"))
+            path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            report.changed = True
+            report.detail = "removed"
+        else:
+            report.detail = "not registered"
+        reports.append(report)
+    return reports
 
 
 def verify_all() -> list[ClientReport]:

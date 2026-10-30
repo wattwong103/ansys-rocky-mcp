@@ -69,9 +69,21 @@ def _doctor() -> int:
     return 0
 
 
-def _setup(python: str | None = None, backend: str | None = None) -> int:
-    """Register the server with every installed MCP client."""
-    from ansys_rocky_mcp.clients import register_all
+def _setup(
+    python: str | None = None,
+    backend: str | None = None,
+    remove: bool = False,
+) -> int:
+    """Register or unregister the server with every installed MCP client."""
+    from ansys_rocky_mcp.clients import register_all, remove_all
+
+    if remove:
+        print("Removing the Ansys Rocky MCP server\n")
+        reports = remove_all()
+        for report in reports:
+            print(f"  {report.name:<16} {report.detail}")
+        print("\nRestart your AI client so it picks up the change.")
+        return 0
 
     print("Registering the Ansys Rocky MCP server\n")
     reports = register_all(python, backend)
@@ -98,7 +110,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if arguments and arguments[0] == "setup":
         known = _parse_known(arguments[1:])
-        return _setup(known.python, known.backend)
+        return _setup(known.python, known.backend, known.remove)
     if arguments and arguments[0] == "doctor":
         return _doctor()
 
@@ -118,6 +130,11 @@ def _parse_known(argv: list[str]) -> argparse.Namespace:
         default="mock",
         choices=["auto", "pyrocky", "mock"],
         help="Backend the registered server should use.",
+    )
+    parser.add_argument(
+        "--remove",
+        action="store_true",
+        help="Remove the server from every client instead of adding it.",
     )
     known, _ = parser.parse_known_args(argv)
     return known

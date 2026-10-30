@@ -190,3 +190,34 @@ def test_verify_reports_without_changing(home) -> None:
 
     assert before == after
     assert all(not report.changed for report in reports)
+
+
+def test_the_server_can_be_removed_again(home) -> None:
+    """Removing the server leaves the other clients untouched."""
+    from ansys_rocky_mcp import clients
+
+    clients.register_all(python="/usr/bin/python3", backend="mock")
+    reports = clients.remove_all()
+
+    desktop = json.loads(clients._claude_desktop_path().read_text(encoding="utf-8"))
+    assert "ansys-rocky" not in desktop["mcpServers"]
+    assert desktop["mcpServers"]["other"] == {"command": "x"}, "other servers must survive"
+
+    codex = clients._codex_path().read_text(encoding="utf-8")
+    assert "[mcp_servers.ansys-rocky]" not in codex
+    assert "[mcp_servers.other]" in codex, "other servers must survive"
+
+    assert all(report.changed for report in reports if report.name != "Claude Code")
+
+
+def test_removing_twice_is_harmless(home) -> None:
+    """Removing a server that is not there does nothing."""
+    from ansys_rocky_mcp import clients
+
+    clients.remove_all()
+    before = clients._claude_desktop_path().read_text(encoding="utf-8")
+    reports = clients.remove_all()
+    after = clients._claude_desktop_path().read_text(encoding="utf-8")
+
+    assert before == after
+    assert all(not report.changed for report in reports)

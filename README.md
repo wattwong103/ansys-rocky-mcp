@@ -32,8 +32,20 @@ Rocky study, run it, and read the results.
 | **Transport** | `stdio` (default) and `http` |
 | **Dependencies** | Python ≥ 3.12, `fastmcp`, `numpy`, `pydantic-settings` — no other Ansys package |
 | **Verified** | Full workflow end-to-end over a real MCP stdio handshake, 143 automated tests |
-| **Requires** | Python ≥ 3.12, `ansys-common-mcp`, `ansys-rocky-core` |
 | **Real solver** | Needs a locally installed + licensed **Ansys Rocky 2024 R2 or newer** |
+
+### Documentation
+
+| Guide | What it covers |
+|---|---|
+| [Documentation index](docs/README.md) | Every guide, and which one you need |
+| [Getting started](docs/getting-started.md) | Install, register with your client, first session |
+| [User guide](docs/user-guide.md) | Building a study, running it, reading the results |
+| [Tool reference](docs/tool-reference.md) | All 49 tools with their parameters (generated from the code) |
+| [Prompt library](docs/prompts.md) | Ready-made prompts for common tasks |
+| [Command line](docs/cli.md) | Every flag, and the environment variables |
+| [Troubleshooting](docs/troubleshooting.md) | What to do when something does not work |
+| [Client setup](docs/mcp-clients.md) | Manual configuration for each MCP client |
 
 ### ⚠️ Read this before trusting numbers
 

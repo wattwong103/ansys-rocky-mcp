@@ -23,12 +23,35 @@ install:
 
 ```
 ansys-rocky-mcp setup     # register with every detected MCP client
+ansys-rocky-mcp setup --remove  # take it back out again
 ansys-rocky-mcp doctor    # report the environment before the first session
 ```
 
 The setup command detects Claude Code, Claude Desktop, MiniMax Code, Cursor
 and Codex, is idempotent, backs up every file it touches, and refuses to
 rewrite a configuration it cannot parse instead of destroying it.
+
+### Documentation
+
+A complete guide set for people installing and using the server:
+
+| Guide | What it covers |
+|---|---|
+| `docs/getting-started.md` | Install, register, first session, which backend you are on |
+| `docs/user-guide.md` | Building a study, running it, reading the results |
+| `docs/tool-reference.md` | All 49 tools with their parameters |
+| `docs/prompts.md` | A prompt library for common tasks |
+| `docs/cli.md` | Every flag and environment variable |
+| `docs/troubleshooting.md` | What to do when something does not work |
+| `docs/mcp-clients.md` | Manual configuration for each client |
+| `docs/README.md` | The documentation index |
+| `AGENTS.md` | How to work on the repository |
+
+The [tool reference](docs/tool-reference.md) is **generated** from the
+registered tools by `scripts/generate_tool_reference.py`, so it cannot drift
+from the code. The CI workflow checks that the committed reference is
+current, exactly as it does for the Rocky API index, and a test asserts that
+every documentation link resolves.
 
 ### Changed
 
