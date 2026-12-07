@@ -27,9 +27,9 @@ Rocky study, run it, and read the results.
 
 | | |
 |---|---|
-| **Tools** | 38 (session, project, setup, run control, results, Python escape hatch) |
+| **Tools** | 48 (session, project, setup, run control, results, Python escape hatch) |
 | **Transport** | `stdio` (default) and `http` |
-| **Verified** | Full workflow end-to-end over a real MCP stdio handshake, 42 automated tests |
+| **Verified** | Full workflow end-to-end over a real MCP stdio handshake, 69 automated tests (one needs a local Rocky install and is skipped without it) |
 | **Requires** | Python ≥ 3.12, `ansys-common-mcp`, `ansys-rocky-core` |
 | **Real solver** | Needs a locally installed + licensed **Ansys Rocky 2024 R2 or newer** |
 
@@ -178,6 +178,7 @@ startup_timeout_sec = 90
 | `rocky_set_size_distribution` | Set a particle's size distribution, minimum size, and surface energy. |
 | `rocky_create_material` | Create a solid material, including thermal properties, and assign it. |
 | `rocky_set_material_interaction` | Set friction, restitution, adhesion distance, and stiffness between two materials. |
+| `rocky_create_fluid_material` | Create a Newtonian or Herschel-Bulkley fluid, including thermal properties, and optionally assign it to SPH. |
 | `rocky_create_inlet` | Create a particle inlet with schedule, injection velocity, and repeat period. |
 | `rocky_add_inlet_particle` | Add another particle and its mass flow to an existing inlet. |
 | `rocky_remove_inlet_particle` | Remove a particle from an existing inlet. |
@@ -186,6 +187,7 @@ startup_timeout_sec = 90
 | `rocky_set_domain` | Set limits, periodicity, periodic bounds, and cylindrical divisions. |
 | `rocky_set_simulation_settings` | Duration, timestep, processors, GPU ids, and slicing direction. |
 | `rocky_set_output_property` | Turn a standard or module output on before a run. |
+| `rocky_set_sph` | Configure SPH: solver model (WCSPH, IISPH, or DFSPH), particle size, kernel, viscosity, surface tension, timestep, and Shepard filters. |
 | `rocky_set_sph_boundary` | Set an SPH wall boundary and its contact angle in degrees. |
 | `rocky_set_wall_wear` | Set a wall wear model and the Archard volume per joule. |
 | `rocky_set_wall_mass` | Set a moving wall's mass and principal inertia. |
@@ -284,9 +286,9 @@ src/ansys_rocky_mcp/
 └── tools/
     ├── session_tools.py     status / connect / disconnect
     ├── project_tools.py     project lifecycle + study description
-    ├── setup_tools.py       geometry, particles, inlets, domain, solver, motion
-    ├── run_tools.py         start / poll / wait
-    └── results_tools.py     curves, grid functions, selections, Python escape hatch
+    ├── setup_tools.py       geometry, conveyors, particles, materials, inlets, domain, solver, SPH, wear, motion
+    ├── run_tools.py         start / poll / wait / stop / extend / delete results
+    └── results_tools.py     curves, grid functions, selections, STL export, Python escape hatch
 ```
 
 The tool layer is written against the **Rocky application object** — the same interface
