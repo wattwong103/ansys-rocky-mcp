@@ -15,6 +15,7 @@ __all__ = [
     "require_project",
     "require_study",
     "require_user_process_collection",
+    "curve_names",
     "to_float_list",
 ]
 
@@ -168,3 +169,26 @@ def to_float_list(values: Any) -> list[float]:
         return [float(value) for value in values]
     except TypeError:
         return [float(values)]
+
+
+def curve_names(properties: dict[str, Any]) -> list[str]:
+    """Return the full curve names from the solver's output properties.
+
+    Rocky reports standard output properties as a mapping of a property name
+    to its sub-properties, for example ``{"Particles": ["Count"]}``. The
+    curve a tool reads is the concatenation, ``"Particles Count"``. A property
+    without sub-properties is already a full curve name.
+
+    Parameters
+    ----------
+    properties : dict[str, Any]
+        The mapping returned by ``GetAvailableStandardOutputProperties``.
+
+    """
+    names: list[str] = []
+    for name, sub in properties.items():
+        if isinstance(sub, (list, tuple)) and sub:
+            names.extend(f"{name} {item}" for item in sub)
+        else:
+            names.append(str(name))
+    return sorted(names)

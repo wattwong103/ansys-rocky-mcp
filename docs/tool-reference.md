@@ -12,7 +12,7 @@ published as the `toolsets://definition` resource, which is the mechanism
 Ansys products use to discover the capabilities of a server.
 
 
-The server exposes **49 tools** in **6 tool sets**.
+The server exposes **69 tools** in **6 tool sets**.
 
 ## `session`
 
@@ -43,49 +43,66 @@ Create, open, save and describe the Rocky project and its study.
 
 ## `setup`
 
-Build the DEM study: geometry, boundaries, particles, inlets, outlets, conveyors, physics and materials.
+Build the DEM study: geometry, boundaries, particles, inlets, outlets, conveyors, physics, materials and SPH.
 
-**When to use it.** Build the study in this order. 1) Import geometry with rocky_import_wall and set its properties with rocky_set_wall_properties. 2) Create the particle with rocky_create_particle, then give it a real size distribution with rocky_set_size_distribution. 3) Create the inlet and outlet surfaces and attach the particle with rocky_create_inlet and rocky_create_outlet. 4) Set the physics with rocky_set_physics (gravity and contact models), create materials with rocky_create_material and describe how they interact with rocky_set_material_interaction. 5) Bound the domain with rocky_set_domain and configure the solver with rocky_set_simulation_settings. 6) Call rocky_describe_study and check the result before running. Objects are addressed by the short identifiers the tools return, such as surface_1 or particle_1.
+**When to use it.** Build the study in this order. 1) Import geometry with rocky_import_wall and set its properties with rocky_set_wall_properties. 2) Create the particle with rocky_create_particle, then give it a real size distribution with rocky_set_size_distribution. 3) Create the inlet and outlet surfaces and attach the particle with rocky_create_inlet and rocky_create_outlet; rocky_create_volumetric_inlet fills a box or selected walls instead. 4) Add conveyors with rocky_create_feed_conveyor or rocky_create_receiving_conveyor. 5) Set the physics with rocky_set_gravity and rocky_set_contact_models (or rocky_set_physics), create materials with rocky_create_material and rocky_create_fluid_material, and describe how they interact with rocky_set_material_interaction. 6) For SPH, configure rocky_set_sph and rocky_set_sph_boundary. 7) Bound the domain with rocky_set_domain and configure the solver with rocky_set_simulation_settings. 8) Call rocky_describe_study and check the result before running. Objects are addressed by the short identifiers the tools return, such as surface_1 or particle_1.
 
 | Tool | What it does |
 |---|---|
+| [`rocky_add_inlet_particle`](#rocky_add_inlet_particle) | Add another particle to an existing particle inlet. |
 | [`rocky_create_conveyor`](#rocky_create_conveyor) | Create a feed or receiving conveyor. |
+| [`rocky_create_feed_conveyor`](#rocky_create_feed_conveyor) | Create a Rocky feed conveyor. |
 | [`rocky_create_fluid_inlet`](#rocky_create_fluid_inlet) | Create a fluid inlet on a surface. |
-| [`rocky_create_inlet`](#rocky_create_inlet) | Create a particle inlet on a surface and set its mass flow rate. |
-| [`rocky_create_material`](#rocky_create_material) | Create a solid or fluid material for the study. |
+| [`rocky_create_fluid_material`](#rocky_create_fluid_material) | Create a fluid material and optionally assign it to SPH. |
+| [`rocky_create_inlet`](#rocky_create_inlet) | Create a particle inlet on a surface or a feed conveyor. |
+| [`rocky_create_material`](#rocky_create_material) | Create a solid material and optionally assign it to a particle, wall, or conveyor. |
 | [`rocky_create_outlet`](#rocky_create_outlet) | Create a Rocky outlet on a surface. |
 | [`rocky_create_particle`](#rocky_create_particle) | Create a Rocky particle definition. |
+| [`rocky_create_receiving_conveyor`](#rocky_create_receiving_conveyor) | Create a Rocky receiving conveyor. |
 | [`rocky_create_surface`](#rocky_create_surface) | Create a circular or rectangular Rocky surface. |
+| [`rocky_create_volumetric_inlet`](#rocky_create_volumetric_inlet) | Fill a region with particles at the start of the simulation. |
 | [`rocky_import_wall`](#rocky_import_wall) | Import a geometry file as a Rocky wall. |
+| [`rocky_remove_inlet_particle`](#rocky_remove_inlet_particle) | Remove a particle from an existing particle inlet. |
+| [`rocky_set_contact_models`](#rocky_set_contact_models) | Set the Rocky contact models on the study physics. |
 | [`rocky_set_domain`](#rocky_set_domain) | Configure the Rocky domain limits. |
+| [`rocky_set_gravity`](#rocky_set_gravity) | Set the gravity vector on the study physics. |
 | [`rocky_set_inlet_properties`](#rocky_set_inlet_properties) | Set the properties of a particle inlet. |
-| [`rocky_set_material_interaction`](#rocky_set_material_interaction) | Set how two materials interact. |
-| [`rocky_set_motion`](#rocky_set_motion) | Apply a rotation or translation motion to one or more study objects. |
+| [`rocky_set_material_interaction`](#rocky_set_material_interaction) | Set contact coefficients between two solid materials. |
+| [`rocky_set_motion`](#rocky_set_motion) | Apply a rotation, translation, vibration, or pendulum to study objects. |
+| [`rocky_set_output_property`](#rocky_set_output_property) | Enable a Rocky output so a later run records it. |
 | [`rocky_set_particle_properties`](#rocky_set_particle_properties) | Set the properties of a particle definition. |
 | [`rocky_set_physics`](#rocky_set_physics) | Set the physics of the study. |
 | [`rocky_set_simulation_settings`](#rocky_set_simulation_settings) | Configure the Rocky solver settings. |
-| [`rocky_set_size_distribution`](#rocky_set_size_distribution) | Set the size distribution of a particle. |
+| [`rocky_set_size_distribution`](#rocky_set_size_distribution) | Set the size distribution model on a particle. |
+| [`rocky_set_sph`](#rocky_set_sph) | Configure Rocky's SPH fluid settings. |
+| [`rocky_set_sph_boundary`](#rocky_set_sph_boundary) | Set how an SPH fluid meets a wall. |
 | [`rocky_set_sph_settings`](#rocky_set_sph_settings) | Configure the SPH settings of the study. |
 | [`rocky_set_surface_properties`](#rocky_set_surface_properties) | Set the properties of a surface. |
+| [`rocky_set_temperature`](#rocky_set_temperature) | Set a temperature in kelvin on a particle inlet, wall, or conveyor. |
+| [`rocky_set_wall_mass`](#rocky_set_wall_mass) | Set the mass of a moving wall. |
 | [`rocky_set_wall_properties`](#rocky_set_wall_properties) | Set the properties of an imported wall. |
+| [`rocky_set_wall_wear`](#rocky_set_wall_wear) | Set wall wear. The Archard ratio uses Rocky's ``m3/J`` token. |
 
 ## `simulation`
 
 Start the Rocky solver and follow the run to completion.
 
-**When to use it.** Call rocky_run_simulation with non_blocking true, then poll rocky_simulation_status for progress, or rocky_wait_for_completion to block until the run finishes. Results only exist once the simulation has completed.
+**When to use it.** Call rocky_run_simulation with non_blocking true, then poll rocky_simulation_status for progress, or rocky_wait_for_completion to block until the run finishes. rocky_stop_simulation stops a run, rocky_extend_simulation adds time to it, and rocky_delete_results clears the results so the next run starts clean. Results only exist once the simulation has completed.
 
 | Tool | What it does |
 |---|---|
+| [`rocky_delete_results`](#rocky_delete_results) | Delete the results of the current study so the next run starts clean. |
+| [`rocky_extend_simulation`](#rocky_extend_simulation) | Extend the simulation duration. |
 | [`rocky_run_simulation`](#rocky_run_simulation) | Start the Rocky simulation. |
 | [`rocky_simulation_status`](#rocky_simulation_status) | Report the state of the running simulation. |
+| [`rocky_stop_simulation`](#rocky_stop_simulation) | Stop a running Rocky simulation. |
 | [`rocky_wait_for_completion`](#rocky_wait_for_completion) | Wait until the running simulation finishes. |
 
 ## `post_processing`
 
 Read curves and grid functions, build selections and export results.
 
-**When to use it.** Call rocky_list_output_properties to discover the available curve names instead of guessing them, then rocky_get_curve to read a time series. Use rocky_list_grid_functions and rocky_get_grid_function_stats for field data, and rocky_create_selection to restrict results to a region. rocky_get_time_set lists the computed time steps. rocky_export_results and rocky_export_particle_data write the results to disk.
+**When to use it.** Call rocky_list_output_properties or rocky_list_curves to discover the available curve names instead of guessing them, then rocky_get_curve to read a time series and rocky_save_curve to write one to disk. Use rocky_list_grid_functions and rocky_get_grid_function_stats for field data, and rocky_create_selection to restrict results to a region. rocky_get_time_set lists the computed time steps. rocky_export_results, rocky_export_particle_data and rocky_export_stl write the results to disk.
 
 | Tool | What it does |
 |---|---|
@@ -96,14 +113,17 @@ Read curves and grid functions, build selections and export results.
 | [`rocky_export_geometry_data`](#rocky_export_geometry_data) | Export the grid function values of a geometry to a CSV file. |
 | [`rocky_export_particle_data`](#rocky_export_particle_data) | Export per-particle data to a CSV file. |
 | [`rocky_export_results`](#rocky_export_results) | Export simulation results to a file. |
+| [`rocky_export_stl`](#rocky_export_stl) | Export walls to an STL file through Rocky's export toolkit. |
 | [`rocky_get_curve`](#rocky_get_curve) | Read a time series produced by the simulation. |
 | [`rocky_get_geometry_grid_functions`](#rocky_get_geometry_grid_functions) | List the grid functions available on a geometry. |
 | [`rocky_get_grid_function_stats`](#rocky_get_grid_function_stats) | Read the minimum and maximum of a grid function over the time set. |
 | [`rocky_get_time_set`](#rocky_get_time_set) | Return the computed time set of the study in seconds. |
+| [`rocky_list_curves`](#rocky_list_curves) | List the curve names available on the particles or a selection. |
 | [`rocky_list_geometries`](#rocky_list_geometries) | List the geometries (imported walls) of the study. |
 | [`rocky_list_grid_functions`](#rocky_list_grid_functions) | List the grid functions available for the current study. |
 | [`rocky_list_output_properties`](#rocky_list_output_properties) | List the curves and output properties the solver can report. |
 | [`rocky_list_processes`](#rocky_list_processes) | List the user processes and registered objects of the study. |
+| [`rocky_save_curve`](#rocky_save_curve) | Write a simulation curve to a CSV file. |
 
 ## `scripting`
 
@@ -115,7 +135,7 @@ Run custom Python against Rocky, plot results and review the session history.
 |---|---|
 | [`rocky_custom_plot`](#rocky_custom_plot) | Render a custom Matplotlib plot from Python code. |
 | [`rocky_get_command_history`](#rocky_get_command_history) | Return the commands executed in this session. |
-| [`rocky_run_python`](#rocky_run_python) | Run arbitrary Python code in the persistent Python session. |
+| [`rocky_run_python`](#rocky_run_python) | Run Python against the connected Rocky application and open study. |
 
 ## `session` in detail
 
@@ -208,6 +228,17 @@ Record the name, description and customer of the study.
 
 ## `setup` in detail
 
+### rocky_add_inlet_particle
+
+Add another particle to an existing particle inlet.
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `inlet_id` | string | yes |  | Identifier of the particle inlet. |
+| `particle_id` | string | yes |  | Identifier of the particle definition to add. |
+| `mass_flow_rate` | number | yes |  | Mass flow rate of this particle. |
+| `unit` | string | no | `t/h` | Unit of the mass flow rate. Rocky's default token is ``t/h``. |
+
 ### rocky_create_conveyor
 
 Create a feed or receiving conveyor.
@@ -222,6 +253,38 @@ Create a feed or receiving conveyor.
 | `temperature` | number | no | `None` | Belt temperature. |
 | `thermal_boundary_condition_type` | string | no | `None` | Thermal boundary condition type of the belt. |
 | `unit` | string | no | `m` | Unit of the length values. |
+
+### rocky_create_feed_conveyor
+
+Create a Rocky feed conveyor.
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `belt_speed` | number | no | `1.0` | Belt speed in meters per second. |
+| `belt_width` | number | no | `1.0` | Belt width in meters. |
+| `incline_deg` | number | no | `0.0` | Belt incline in degrees. |
+| `start_time` | number | no | `None` | Time in seconds when the belt starts moving. |
+| `acceleration_period` | number | no | `None` | Seconds the belt takes to reach ``belt_speed``. |
+| `stop_time` | number | no | `None` | Time in seconds when the belt starts to stop. |
+| `deceleration_period` | number | no | `None` | Seconds the belt takes to stop. |
+| `belt_profile` | string | no | `None` | Belt profile name. Rocky's object lists the accepted names. |
+| `loading_length` | number | no | `None` | Length of the loading section in meters. Feed conveyors only. |
+| `drop_length` | number | no | `None` | Drop box length in meters. Feed conveyors only. |
+| `drop_width` | number | no | `None` | Drop box width in meters. Feed conveyors only. |
+| `drop_height` | number | no | `None` | Drop box height in meters. Feed conveyors only. |
+| `skirtboard_height` | number | no | `None` | Skirtboard height in meters. Feed conveyors only. |
+| `transition_length` | number | no | `None` | Transition length in meters. Feed conveyors only. |
+| `triangle_size` | number | no | `None` | Belt mesh triangle size in meters. |
+| `belt_thickness` | number | no | `None` | Belt thickness in meters. |
+| `idler_diameter` | number | no | `None` | Pulley diameter in meters. Feed conveyors only. |
+| `wall_thickness` | number | no | `None` | Side wall thickness in meters. Feed conveyors only. |
+| `face_width` | number | no | `None` | Pulley face width in meters. Feed conveyors only. |
+| `alignment_deg` | number | no | `None` | Alignment angle in degrees. Rocky stores this angle as ``dega``. |
+| `horizontal_offset` | number | no | `None` | Horizontal offset in meters. |
+| `vertical_offset` | number | no | `None` | Vertical offset in meters. |
+| `return_belt_deg` | number | no | `None` | Return-belt angle in degrees. Rocky stores this as ``dega``, not radians. |
+| `out_of_plane_offset` | number | no | `None` | Offset normal to the belt plane, in meters. |
+| `name` | string | no | `None` | Conveyor name. |
 
 ### rocky_create_fluid_inlet
 
@@ -239,34 +302,72 @@ Create a fluid inlet on a surface.
 | `start_time` | number | no | `None` | Time at which the injection starts. |
 | `stop_time` | number | no | `None` | Time at which the injection stops. |
 
-### rocky_create_inlet
+### rocky_create_fluid_material
 
-Create a particle inlet on a surface and set its mass flow rate.
+Create a fluid material and optionally assign it to SPH.
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `surface_id` | string | yes |  | Identifier of the surface acting as the entry point. |
+| `name` | string | no | `None` | Fluid name. Rocky chooses one when this is omitted. |
+| `density` | number | no | `None` | Density in ``kg/m3``. |
+| `viscosity` | number | no | `None` | Dynamic viscosity. Rocky's token is ``Pa.s``. |
+| `specific_heat` | number | no | `None` | Specific heat. Rocky's token is ``J/kg.K``. |
+| `thermal_conductivity` | number | no | `None` | Thermal conductivity. Rocky's token is ``W/m.K``. |
+| `rheology` | string | no | `None` | ``newtonian`` or ``herschel_bulkley_papanastasiou``. A Herschel-Bulkley
+parameter selects the second model when this is omitted. |
+| `behavior_index` | number | no | `None` | Herschel-Bulkley behavior index. Rocky stores a plain number. |
+| `reference_viscosity` | number | no | `None` | Herschel-Bulkley reference viscosity. Rocky's token is ``Pa.s``. |
+| `maximum_viscosity` | number | no | `None` | Herschel-Bulkley maximum viscosity. Rocky's token is ``Pa.s``. |
+| `yield_stress` | number | no | `None` | Herschel-Bulkley yield stress. Rocky's token is ``Pa``. |
+| `assign_to_sph` | boolean | no | `False` | Use this fluid for SPH and turn SPH on. |
+
+### rocky_create_inlet
+
+Create a particle inlet on a surface or a feed conveyor.
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
 | `particle_id` | string | yes |  | Identifier of the particle definition fed by the inlet. |
 | `mass_flow_rate` | number | yes |  | Mass flow rate of the inlet. |
+| `surface_id` | string | no | `None` | Identifier of the surface acting as the entry point. |
+| `conveyor_id` | string | no | `None` | Identifier of the feed conveyor acting as the entry point.
+Pass this instead of ``surface_id``. |
 | `unit` | string | no | `t/h` | Unit of the mass flow rate. |
+| `injection_duration` | number | no | `None` | How long the inlet feeds particles. Omit it to leave Rocky's duration. |
+| `duration_unit` | string | no | `s` | Unit of ``injection_duration``. |
+| `start_time` | number | no | `None` | Time in seconds when the inlet starts. Rocky's token is ``s``. |
+| `stop_time` | number | no | `None` | Time in seconds when the inlet stops. |
+| `target_velocity` | number | no | `None` | Injection speed normal to the inlet, in meters per second. |
+| `periodic` | boolean | no | `None` | Repeat the inlet on a period. A ``period`` turns this on. |
+| `period` | number | no | `None` | Repeat period in seconds. Rocky's token is ``s``. |
+| `velocity_x` | number | no | `None` | Local x velocity in meters per second. |
+| `velocity_z` | number | no | `None` | Local z velocity in meters per second. |
+| `stop_all` | boolean | no | `None` | Stop every particle at ``stop_time``. A stop time turns this on. |
+| `force_packing` | boolean | no | `None` | Pack particles into the inlet even when they overlap. |
+| `sph_temperature` | number | no | `None` | SPH fluid temperature in kelvin. Setting it turns SPH injection on. |
 
 ### rocky_create_material
 
-Create a solid or fluid material for the study.
+Create a solid material and optionally assign it to a particle, wall, or conveyor.
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `name` | string | yes |  | Name of the material. It is how particles and boundaries refer to it. |
-| `kind` | string | no | `solid` | Either ``"solid"`` (the DEM particles) or ``"fluid"`` (the SPH fluid). |
-| `density` | number | no | `None` | Density of the material in kg/m3. |
-| `current_density` | number | no | `None` | Current density in kg/m3, used by the electrical models. |
-| `youngs_modulus` | number | no | `None` | Young's modulus in N/m2. Solids only. |
-| `poisson_ratio` | number | no | `None` | Poisson's ratio. Solids only. |
-| `specific_heat` | number | no | `None` | Specific heat in J/kg.K. |
-| `thermal_conductivity` | number | no | `None` | Thermal conductivity in W/m.K. |
-| `viscosity` | number | no | `None` | Viscosity in Pa.s. Fluids only. |
-| `use_bulk_density` | boolean | no | `None` | Whether the bulk density is used instead of the solid density. |
-| `bulk_density` | number | no | `None` | Bulk density in kg/m3. |
+| `name` | string | no | `None` | Material name. Rocky chooses one when this is omitted. |
+| `density` | number | no | `None` | Solid density in ``kg/m3``. |
+| `youngs_modulus` | number | no | `None` | Young's modulus. |
+| `poisson_ratio` | number | no | `None` | Poisson's ratio. Rocky's token is ``-``. |
+| `specific_heat` | number | no | `None` | Specific heat in ``J/kg.K``, Rocky's token. |
+| `thermal_conductivity` | number | no | `None` | Thermal conductivity in ``W/m.K``, Rocky's token. |
+| `particle_id` | string | no | `None` | Particle to assign the material to, for example ``particle_1``. |
+| `wall_id` | string | no | `None` | Wall to assign the material to, for example ``wall_1``. |
+| `conveyor_id` | string | no | `None` | Conveyor to assign the material to, for example ``conveyor_1``. |
+| `density_unit` | string | no | `kg/m3` | Unit of ``density``. |
+| `modulus_unit` | string | no | `N/m2` | Unit of ``youngs_modulus``. Rocky's token is ``N/m2``. ``Pa`` is accepted
+and sent as ``N/m2``. |
+| `use_bulk_density` | boolean | no | `None` | Use bulk density instead of solid density. A bulk density or solid
+fraction turns this on when it is omitted. |
+| `bulk_density` | number | no | `None` | Bulk density in ``kg/m3``. |
+| `bulk_solid_fraction` | number | no | `None` | Solid fraction of the bulk material. Rocky stores a plain number. |
 
 ### rocky_create_outlet
 
@@ -282,11 +383,103 @@ Create a Rocky particle definition.
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `shape` | string | no | `sphere` | Particle shape, for example ``"sphere"`` or ``"sphero_cylinder"``. |
+| `shape` | string | no | `sphere` | One of Rocky's particle shapes, for example ``sphere`` or ``sphero_cylinder``. |
 | `sieve_size` | number | no | `None` | Sieve size of the particle. This sets the particle mass and therefore
 the particle throughput for a given mass flow. |
-| `unit` | string | no | `m` | Unit of the sieve size. |
+| `unit` | string | no | `m` | Unit of the sieve size and of ``thickness``. |
+| `horizontal_aspect_ratio` | number | no | `None` | Horizontal aspect ratio of a non-spherical particle. |
+| `vertical_aspect_ratio` | number | no | `None` | Vertical aspect ratio of a non-spherical particle. |
+| `thickness` | number | no | `None` | Particle thickness. Rocky stores this in meters. |
+| `number_of_corners` | integer | no | `None` | Number of corners for a faceted particle. |
+| `edge_angle_deg` | number | no | `None` | Edge angle in degrees. Rocky's token is ``dega``. |
+| `side_angle` | number | no | `None` | Side angle. Rocky stores this as a plain number, with no unit token. |
+| `smoothness` | number | no | `None` | Shape smoothness. |
+| `superquadric_degree` | number | no | `None` | Superquadric degree. |
+| `enable_rotations` | boolean | no | `None` | Allow the particle to rotate. |
+| `center_of_mass_percent` | array of number | no | `None` | Center-of-mass offset ``[x, y, z]``. Rocky's token is ``%``, not meters. |
+| `principal_moment_m5` | array of number | no | `None` | Principal moments ``[ix, iy, iz]``. Rocky's token for a particle is ``m5``. |
+| `change_mass_properties` | boolean | no | `None` | Use the custom mass properties. A center or inertia turns this on when omitted. |
+| `x_direction` | array of number | no | `None` | Particle X axis. Rocky's token is ``-``. |
+| `y_direction` | array of number | no | `None` | Particle Y axis. Rocky's token is ``-``. |
+| `z_direction` | array of number | no | `None` | Particle Z axis. Rocky's token is ``-``. |
+| `include_rotational_deformations` | boolean | no | `None` | Include rotational deformation of a flexible particle. |
+| `remesh_to_target` | boolean | no | `None` | Remesh a flexible particle to the target element count. |
+| `second_bending_angle_deg` | number | no | `None` | Second bending limit in degrees. Rocky's token is ``dega``. |
+| `size_type` | string | no | `None` | ``sieve``, ``equivalent_diameter``, or ``original_size_scale``. |
+| `rolling_resistance` | number | no | `None` | Particle rolling resistance coefficient. |
+| `breakage_model` | string | no | `None` | One of Rocky's breakage models. Any value other than ``none`` enables breakage. |
+| `abt10_reference_size` | number | no | `None` | Abt10 reference size in meters. |
+| `abt10_reference_energy` | number | no | `None` | Abt10 reference minimum specific energy in ``J/kg``. |
+| `tavares_a` | number | no | `None` | Tavares A parameter. Rocky's token is ``%``. |
+| `tavares_b` | number | no | `None` | Tavares b. Rocky stores a plain number, token ``-``. |
+| `tavares_d0` | number | no | `None` | Tavares reference size in meters. |
+| `tavares_e_inf` | number | no | `None` | Tavares E infinity in ``J/kg``. |
+| `tavares_gamma` | number | no | `None` | Tavares gamma. Rocky's token is ``-``. |
+| `tavares_phi` | number | no | `None` | Tavares phi. Rocky's token is ``-``. |
+| `tavares_sigma_squared` | number | no | `None` | Tavares sigma squared. Rocky's token is ``-``. |
+| `tavares_ratio_emax` | number | no | `None` | Tavares Emax ratio. Rocky's token is ``-``. |
+| `tavares_minimum_energy` | number | no | `None` | Tavares minimum specific energy in ``J/kg``. |
+| `ratio_energy_after_breakage` | number | no | `None` | Energy kept after breakage. Rocky's token is ``-``. |
+| `t10_formula` | string | no | `None` | One of ``it10E_50b`` or ``it10E_fract``. |
+| `abt10_maximum_t10` | number | no | `None` | Maximum t10 as a percent. Rocky's token is ``%``. |
+| `abt10_select_coefficient` | number | no | `None` | Selection function coefficient in ``kg/J``. |
+| `cgm_scale_factor` | number | no | `None` | Coarse-grain scale factor. |
+| `shear_stress_limit` | number | no | `None` | Shear breakage limit. Rocky's token is ``N/m2``. ``Pa`` is accepted. |
+| `tensile_stress_limit` | number | no | `None` | Tensile breakage limit, in the same unit as ``shear_stress_limit``. |
+| `von_mises_stress_limit` | number | no | `None` | Von Mises breakage limit, in the same unit as ``shear_stress_limit``. |
+| `stress_unit` | string | no | `N/m2` | Unit of the stress limits. ``Pa`` is sent to Rocky as ``N/m2``. |
+| `plastic_limit` | number | no | `None` | Plastic limit in pascals. Rocky's token for this one is ``Pa``. |
+| `porosity` | number | no | `None` | Particle porosity. Rocky's token is ``<fraction>``. |
+| `bending_angle_deg` | number | no | `None` | Bending angle limit in degrees. Rocky's token is ``dega``. |
+| `torsion_angle_deg` | number | no | `None` | Torsion angle limit in degrees. Rocky's token is ``dega``. |
+| `flexible` | boolean | no | `None` | Make the particle flexible. A bending or torsion limit turns this on. |
+| `elasticity` | string | no | `None` | ``isotropic`` or ``anisotropic``. |
+| `target_element_count` | integer | no | `None` | Number of elements in a flexible fiber. Must be at least 1. |
+| `elastic_ratio_bending` | number | no | `None` | Bending stiffness relative to the base stiffness. |
+| `elastic_ratio_normal` | number | no | `None` | Normal stiffness relative to the base stiffness. |
+| `elastic_ratio_tangential` | number | no | `None` | Tangential stiffness relative to the base stiffness. |
+| `elastic_ratio_torsion` | number | no | `None` | Torsion stiffness relative to the base stiffness. |
+| `element_damping_ratio` | number | no | `None` | Damping inside each fiber element. |
+| `joint_damping_ratio` | number | no | `None` | Damping at the joints between fiber elements. |
+| `joint_elastic_ratio` | number | no | `None` | Joint stiffness relative to the element stiffness. |
+| `joint_thermal_ratio` | number | no | `None` | Joint thermal conductivity relative to the element. |
+| `plastic_ratio` | number | no | `None` | Plastic stiffness relative to the elastic stiffness. |
+| `internal_friction` | number | no | `None` | Internal friction of a deformable particle. |
+| `deformation_model` | string | no | `None` | One of ``none``, ``elastic``, or ``plastic``. |
+| `plasticity_model` | string | no | `None` | One of ``LinearElastic``, ``BilinearElastoplastic``, or ``Custom``. |
+| `allow_self_contacts` | boolean | no | `None` | Allow a flexible particle to contact itself. |
+| `with_failure` | boolean | no | `None` | Allow a flexible particle to break. A failure ratio turns this on. |
+| `failure_ratio` | number | no | `None` | Strain ratio at which a flexible particle breaks. |
+| `fragment_volume_fraction` | number | no | `None` | Disable breakage fragments smaller than this fraction of the parent. |
+| `multiple_elements` | boolean | no | `None` | ``True`` is multiple elements. ``False`` is a single element. |
+| `random_angle_deg` | array of number | no | `None` | Half-range of a random orientation, ``[x, y, z]`` in degrees.
+Rocky stores this as ``dega``. Setting it turns random orientation on. |
 | `name` | string | no | `None` | Name for the created particle. |
+
+### rocky_create_receiving_conveyor
+
+Create a Rocky receiving conveyor.
+
+Parameters match ``rocky_create_feed_conveyor``.
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `belt_speed` | number | no | `1.0` |  |
+| `belt_width` | number | no | `1.0` |  |
+| `incline_deg` | number | no | `0.0` |  |
+| `start_time` | number | no | `None` |  |
+| `acceleration_period` | number | no | `None` |  |
+| `stop_time` | number | no | `None` |  |
+| `deceleration_period` | number | no | `None` |  |
+| `belt_profile` | string | no | `None` |  |
+| `triangle_size` | number | no | `None` |  |
+| `belt_thickness` | number | no | `None` |  |
+| `alignment_deg` | number | no | `None` |  |
+| `horizontal_offset` | number | no | `None` |  |
+| `vertical_offset` | number | no | `None` |  |
+| `return_belt_deg` | number | no | `None` |  |
+| `out_of_plane_offset` | number | no | `None` |  |
+| `name` | string | no | `None` |  |
 
 ### rocky_create_surface
 
@@ -302,6 +495,23 @@ Create a circular or rectangular Rocky surface.
 | `unit` | string | no | `m` | Unit of every length value. |
 | `name` | string | no | `None` | Name for the created surface. |
 
+### rocky_create_volumetric_inlet
+
+Fill a region with particles at the start of the simulation.
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `particle_id` | string | yes |  | Identifier of the particle definition to place. |
+| `name` | string | no | `None` | Name of the volumetric inlet. |
+| `mass` | number | no | `100.0` | Mass of particles to place, in kilograms. |
+| `seed` | array of number | no | `None` | Seed point in meters. Three numbers. |
+| `geometry_ids` | array of string | no | `None` | Wall identifiers that bound the fill when
+``use_geometries_to_compute`` is true. |
+| `use_geometries_to_compute` | boolean | no | `False` | When true, the selected walls bound the fill. When false, a box does. |
+| `box_center` | array of number | no | `None` | Center of the limit box in meters. Required for a box fill. |
+| `box_dimensions` | array of number | no | `None` | Length, width, and height of the limit box in meters. |
+| `use_box_center_as_seed_point` | boolean | no | `False` | Use the box center as the seed point. |
+
 ### rocky_import_wall
 
 Import a geometry file as a Rocky wall.
@@ -311,6 +521,49 @@ Import a geometry file as a Rocky wall.
 | `path` | string | yes |  | Path to the geometry file (STL, OBJ and the formats Rocky supports). |
 | `scale` | number | no | `1.0` | Import scale factor applied to the geometry. |
 | `name_prefix` | string | no | `None` | Prefix for the created wall names. |
+| `convert_yz` | boolean | no | `False` | Swap Y and Z on import. Use this for geometry saved Z-up. |
+| `geometry_split_method` | string | no | `BODY` | How a CAD file is split: ``MODEL``, ``ASSEMBLY``, ``PARTS``, or ``BODY``. |
+| `normal_angle_tolerance` | number | no | `None` | Maximum mesh angle in degrees for a CAD file. |
+| `max_edge_size` | number | no | `None` | Maximum mesh edge length in meters for a CAD file. |
+| `triangle_size` | number | no | `None` | Wall triangle size in meters, used for contact resolution. |
+| `translation` | array of number | no | `None` | Move the imported walls by ``[x, y, z]`` in meters. |
+| `rotation_deg` | array of number | no | `None` | Rotate the imported walls by ``[x, y, z]`` in degrees. Rocky's token is ``dega``. |
+| `periodic_replication` | boolean | no | `None` | Copy the wall across a periodic domain boundary. |
+
+### rocky_remove_inlet_particle
+
+Remove a particle from an existing particle inlet.
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `inlet_id` | string | yes |  | Identifier of the particle inlet. |
+| `particle_id` | string | yes |  | Identifier of the particle definition to remove. |
+
+### rocky_set_contact_models
+
+Set the Rocky contact models on the study physics.
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `normal_force` | string | no | `None` | One of ``linear_hysteresis``, ``linear_elastic_viscous``,
+``damped_hertzian``, or ``custom``. |
+| `tangential_force` | string | no | `None` | One of ``elastic_coulomb``, ``coulomb_limit``,
+``mindlin_deresiewicz``, or ``custom``. |
+| `rolling_resistance` | string | no | `None` | One of ``type_1``, ``type_3``, ``none``, or ``custom``. |
+| `adhesion` | string | no | `None` | One of ``none``, ``constant``, ``linear``, ``JKR``, or ``custom``. |
+| `restitution_model` | string | no | `None` | One of ``constant`` or ``velocity_dependent``. |
+| `thermal` | boolean | no | `None` | Enable or disable Rocky's thermal model. |
+| `thermal_correction` | string | no | `None` | One of ``none``, ``morris_et_al_area``, or ``morris_et_al_area_time``. |
+| `numerical_softening_factor` | number | no | `None` | Softens the contact stiffness used by the timestep. |
+| `coarse_grain` | boolean | no | `None` | Enable or disable coarse-grain modeling. |
+| `search_distance_multiplier` | number | no | `None` | Multiplier on the neighbor-search distance. |
+| `update_distance_multiplier` | number | no | `None` | Multiplier on the neighbor-list update distance. |
+| `impact_energy` | string | no | `None` | One of ``default`` or ``custom``. |
+| `sph_thermal` | string | no | `None` | SPH heat transfer. One of ``cleary`` or ``custom``. |
+| `use_radl` | boolean | no | `None` | Enable or disable the Radl et al. model. |
+| `exponent_limit` | number | no | `None` | Exponent limit used by the contact model. |
+| `volume_fraction_limit` | number | no | `None` | Volume-fraction limit. |
+| `close_packing_volume_fraction` | number | no | `None` | Close-packing volume fraction. |
 
 ### rocky_set_domain
 
@@ -321,10 +574,28 @@ Configure the Rocky domain limits.
 | `min_values` | array of number | no | `None` | Minimum domain coordinates as ``[x, y, z]``. |
 | `max_values` | array of number | no | `None` | Maximum domain coordinates as ``[x, y, z]``. |
 | `use_boundary_limits` | boolean | no | `None` | Whether Rocky uses the boundary limits of the imported geometry. |
-| `cartesian_periodic_directions` | string | no | `None` | Periodic directions, for example ``"X"`` or ``"none"``. |
-| `periodic_at_geometry_limits` | boolean | no | `None` | Whether the periodicity follows the geometry limits. |
-| `domain_type` | string | no | `None` | Domain type, for example ``"rectangular"`` or ``"cylindrical"``. |
-| `unit` | string | no | `m` | Unit of the domain coordinates. |
+| `domain_type` | string | no | `None` | One of ``NONE``, ``CARTESIAN``, or ``CYLINDRICAL``. |
+| `periodic_directions` | string | no | `None` | For Cartesian: ``NONE``, ``X``, ``Y``, ``XY``, ``Z``, ``XZ``, ``YZ``, or ``XYZ``.
+For cylindrical: ``X``, ``Y``, or ``Z``. |
+| `number_of_divisions` | integer | no | `None` | Number of divisions for a cylindrical periodic domain. Must be at least 1. |
+| `periodic_min` | array of number | no | `None` | Minimum periodic boundary coordinates as ``[x, y, z]``. |
+| `periodic_max` | array of number | no | `None` | Maximum periodic boundary coordinates as ``[x, y, z]``. |
+| `periodic_at_geometry_limits` | boolean | no | `None` | When true, Rocky takes the periodic limits from the geometry. |
+| `initial_angle_deg` | number | no | `None` | Starting angle of a cylindrical domain, in degrees. Rocky's token is ``dega``. |
+| `fit_geometry` | boolean | no | `None` | Fit the domain to the geometry and use those boundary limits. |
+| `unit` | string | no | `m` | Unit of the domain coordinates. Rocky's token is ``m``.
+Explicit coordinates turn boundary limits off so Rocky uses them. |
+
+### rocky_set_gravity
+
+Set the gravity vector on the study physics.
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `gravity` | array of number | yes |  | Gravity as ``[x, y, z]``. |
+| `unit` | string | no | `m/s2` | Unit of the gravity components. Rocky's token is ``m/s2``. |
+| `start_time` | number | no | `None` | Time in seconds when gravity starts. Rocky's token is ``s``. |
+| `stop_time` | number | no | `None` | Time in seconds when gravity stops. Rocky's token is ``s``. |
 
 ### rocky_set_inlet_properties
 
@@ -345,36 +616,81 @@ Set the properties of a particle inlet.
 
 ### rocky_set_material_interaction
 
-Set how two materials interact.
+Set contact coefficients between two solid materials.
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `first_material` | string | yes |  | Name of the first material of the pair. |
-| `second_material` | string | yes |  | Name of the second material of the pair. |
+| `material_a` | string | yes |  | First material id, for example ``material_1``. |
+| `material_b` | string | yes |  | Second material id. Use the same id twice for a material with itself. |
 | `static_friction` | number | no | `None` | Static friction coefficient. |
 | `dynamic_friction` | number | no | `None` | Dynamic friction coefficient. |
-| `restitution_coefficient` | number | no | `None` | Restitution coefficient of the contact. |
-| `tangential_stiffness_ratio` | number | no | `None` | Tangential stiffness ratio of the contact. |
-| `adhesive_fraction` | number | no | `None` | Adhesive fraction of the contact. |
-| `adhesive_distance` | number | no | `None` | Adhesive distance in m. |
-| `contact_stiffness_multiplier` | number | no | `None` | Multiplier of the contact stiffness. |
-| `surface_energy` | number | no | `None` | Surface energy of the contact. |
+| `restitution` | number | no | `None` | Restitution coefficient. |
+| `adhesive_distance` | number | no | `None` | Adhesive distance in meters. |
+| `tangential_stiffness_ratio` | number | no | `None` | Tangential stiffness divided by normal stiffness. |
+| `velocity_exponent` | number | no | `None` | Exponent for a velocity-dependent restitution model. |
+| `velocity_limit` | number | no | `None` | Velocity limit for a velocity-dependent restitution model, in m/s. |
+| `contact_stiffness_multiplier` | number | no | `None` | Multiplier on the contact stiffness. Dimensionless. |
+| `adhesive_fraction` | number | no | `None` | Fraction of the contact area that is adhesive. Dimensionless. |
+| `surface_energy` | number | no | `None` | Surface energy of this material pair, in J/m2. |
 
 ### rocky_set_motion
 
-Apply a rotation or translation motion to one or more study objects.
+Apply a rotation, translation, vibration, or pendulum to study objects.
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `kind` | string | yes |  | Either ``"rotation"`` or ``"translation"``. |
+| `kind` | string | yes |  | ``"rotation"``, ``"translation"``, ``"vibration"``, or ``"pendulum"``. |
 | `targets` | array of string | yes |  | Identifiers of the objects the motion is applied to, for example
 ``["surface_1"]``. |
 | `angular_velocity` | array of number | no | `None` | Angular velocity vector as ``[wx, wy, wz]``. Required for a rotation. |
+| `angular_acceleration` | array of number | no | `None` | Angular acceleration ``[ax, ay, az]``. ``deg/s2`` and ``dega/s2`` are
+converted to ``rad/s2``. |
+| `acceleration_unit` | string | no | `rad/s2` | Unit of ``angular_acceleration``. |
 | `linear_velocity` | array of number | no | `None` | Linear velocity vector as ``[vx, vy, vz]``. Required for a translation. |
-| `unit` | string | no | `rad/s` | Unit of the angular velocity, for example ``"rad/s"`` or ``"deg/s"``.
-Translations always use ``"m/s"``. |
+| `linear_acceleration` | array of number | no | `None` | Linear acceleration ``[ax, ay, az]`` in meters per second squared.
+When this is set and ``define_as`` is omitted, the motion is
+``initial_velocity_and_acceleration`` so Rocky uses the acceleration. |
+| `final_velocity` | array of number | no | `None` | Final velocity ``[vx, vy, vz]`` in meters per second. When this is set
+and ``define_as`` is omitted, the motion is ``initial_and_final_velocity``. |
+| `define_as` | string | no | `None` | How Rocky defines the translation: ``fixed_velocity``,
+``initial_velocity_and_acceleration``, or ``initial_and_final_velocity``. |
+| `origin` | array of number | no | `None` | Frame position ``[x, y, z]`` in meters. This is the point the rotation
+is taken about. Rocky's token is ``m``. |
+| `orientation_deg` | array of number | no | `None` | Frame angles ``[x, y, z]`` in degrees. Rocky's token is ``dega``. |
+| `unit` | string | no | `rad/s` | Unit of the angular velocity. Rocky stores ``rad/s``. ``deg/s`` and
+``dega/s`` are converted before the call. Translations always use ``m/s``. |
 | `start_time` | number | no | `0.0` | Start time of the motion in seconds. |
 | `stop_time` | number | no | `1000.0` | Stop time of the motion in seconds. |
+| `period` | number | no | `None` | Repeat period in seconds. Rocky's token is ``s``. |
+| `period_start` | number | no | `None` | Time in seconds when the repeating motion starts. |
+| `period_stop` | number | no | `None` | Time in seconds when the repeating motion stops. |
+| `periodic` | boolean | no | `None` | Turn Rocky's periodic motion on or off. A period or a repeat window
+turns it on when this is omitted, so Rocky does not ignore the times. |
+| `linear_limits` | boolean | no | `None` | Enable free-body travel limits. A linear limit turns this on when omitted. |
+| `angular_limits` | boolean | no | `None` | Enable free-body angle limits. An angular limit turns this on when omitted. |
+| `min_linear_m` | array of number | no | `None` | Minimum free-body travel ``[x, y, z]`` in meters. |
+| `max_linear_m` | array of number | no | `None` | Maximum free-body travel ``[x, y, z]`` in meters. |
+| `min_angular_deg` | array of number | no | `None` | Minimum free-body angles ``[x, y, z]``. Rocky's token is ``dega``. |
+| `max_angular_deg` | array of number | no | `None` | Maximum free-body angles ``[x, y, z]``. Rocky's token is ``dega``. |
+| `frequency_hz` | number | no | `None` | Frequency in hertz. Required for a vibration or a pendulum. |
+| `amplitude` | number | no | `None` | Vibration amplitude in meters, or pendulum amplitude in degrees.
+A pendulum amplitude is converted to radians before Rocky stores it. |
+| `direction` | array of number | no | `None` | Direction ``[x, y, z]``. Rocky stores it with the length token ``m``. |
+| `phase_deg` | number | no | `None` | Pendulum phase in degrees. Rocky's token is ``rad``. |
+| `frequency_variation_hz_s` | number | no | `0.0` | Change of frequency in hertz per second. |
+| `amplitude_variation` | number | no | `None` | Vibration amplitude change in meters per second, or pendulum amplitude
+change in degrees per second. The pendulum value is converted to ``rad/s``. |
+
+### rocky_set_output_property
+
+Enable a Rocky output so a later run records it.
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `names` | array of string | no | `None` | Property path, for example ``["Particles", "Count"]``. Omit it to
+list the names Rocky accepts without changing anything. |
+| `enabled` | boolean | no | `True` | Whether the property is recorded. |
+| `modules` | boolean | no | `False` | When true, the path is a module output rather than a standard output. |
 
 ### rocky_set_particle_properties
 
@@ -430,27 +746,105 @@ Configure the Rocky solver settings.
 | `duration` | number | no | `None` | Total simulation duration. |
 | `time_interval` | number | no | `None` | Interval between the stored output time steps. |
 | `processors` | integer | no | `None` | Number of processors used by the solver. |
-| `execution_mode` | string | no | `None` | Execution mode, for example ``"parallel"`` or ``"serial"``. |
-| `simulation_target` | string | no | `None` | Simulation target, for example ``"CPU"`` or ``"GPU"``. |
-| `use_compressed_files` | boolean | no | `None` | Whether the results are written as compressed files. |
-| `unit` | string | no | `s` | Unit of the duration and the time interval. |
+| `execution_mode` | string | no | `None` | Execution mode: ``"local"``, ``"single_mpi"``, or ``"multi_mpi"``. |
+| `curves_frequency` | integer | no | `None` | How often solver curves are stored. Must be at least 1. |
+| `timestep_model` | string | no | `None` | ``constant`` or ``variable``. |
+| `fixed_timestep` | number | no | `None` | Fixed DEM timestep in seconds. Setting it selects the constant model. |
+| `processing_unit` | string | no | `None` | ``CPU`` or ``GPU``. Rocky's object lists the accepted names. |
+| `target_gpus` | array of integer | no | `None` | GPU ids for a local GPU run, for example ``[0]``. |
+| `gpu_slicing_direction` | string | no | `None` | How a multi-GPU run splits the domain. Rocky lists the accepted names. |
+| `release_without_overlap_check` | boolean | no | `None` | Release inlet particles even when they overlap. Needed with force packing. |
+| `breakage_delay` | number | no | `None` | Seconds after release before breakage can start. Rocky's token is ``s``. |
+| `loading_n_steps` | integer | no | `None` | Number of steps used while particles are loaded. |
+| `breakage_start` | number | no | `None` | Time in seconds when breakage starts. Rocky's token is ``s``. |
+| `wear_start` | number | no | `None` | Time in seconds when wear starts. |
+| `wear_update_interval` | number | no | `None` | How often worn geometry is updated, in seconds. |
+| `neighbor_search` | string | no | `None` | One of ``BVH``, ``RegularGrid``, or ``SparseGrid``. |
+| `resume_frequency` | integer | no | `None` | How often resume data is written. |
+| `mass_matrix` | string | no | `None` | ``lumped`` or ``consistent``. |
+| `breakage_overlap_factor` | number | no | `None` | Overlap allowed during breakage. Setting it turns the factor on. |
+| `particle_neighbor_m` | number | no | `None` | Extra contact search distance between particles, in meters. Setting it
+turns that distance on. |
+| `triangle_neighbor_m` | number | no | `None` | Extra contact search distance between particles and triangles, in meters. |
+| `overlap_delay` | number | no | `None` | Delay before overlap removal, in seconds. |
+| `negate_initial_overlaps` | boolean | no | `None` | Remove overlaps that exist at the start. |
+| `wide_psd` | boolean | no | `None` | Use the wide size-distribution reordering. |
+| `reorder_size_m` | number | no | `None` | Particle size limit for reordering, in meters. |
+| `drag_limiter` | number | no | `None` | Drag limiter factor. Setting it turns the limiter on. |
+| `sorting_distance` | number | no | `None` | Sorting distance factor. Setting it turns the factor on. |
+| `arrays_growth` | number | no | `None` | Array growth rate. Setting it turns growth on. |
+| `refine_concave` | boolean | no | `None` | Refine the contact search on concave shapes. |
+| `non_round_torque` | boolean | no | `None` | Apply the torque correction for non-round particles. |
+| `disable_periodic_triangles` | boolean | no | `None` | Disable triangles that lie on periodic boundaries. |
+| `max_iterations` | integer | no | `None` | Maximum solver iterations. |
+| `over_relaxation` | number | no | `None` | Over-relaxation coefficient. |
+| `mpi_processes` | integer | no | `None` | Number of MPI processes, applied through the solver's MPI settings. |
+| `mpi_threads` | integer | no | `None` | Threads per MPI process. |
+| `mpi_hostfile` | string | no | `None` | Path of an MPI hostfile. |
+| `mpi_heterogeneous` | boolean | no | `None` | Allow MPI ranks with different hardware. |
+| `compressed_files` | boolean | no | `None` | Write compressed result files. |
+| `sor_tolerance` | number | no | `None` | Successive over-relaxation tolerance. |
+| `solver_joint_elastic_ratio` | number | no | `None` | Solver-wide joint elastic ratio. |
+| `min_length_tolerance` | number | no | `None` | Minimum length deformation tolerance. |
+| `min_volume_tolerance` | number | no | `None` | Minimum volume tolerance. |
+| `linear_hysteresis_damping` | number | no | `None` | Damping used by the linear hysteresis model. |
+| `reset_physical_contacts` | boolean | no | `None` | Reset only the physical contact data between outputs. |
+| `fluent_output_multiplier` | integer | no | `None` | How many Rocky outputs fit in one Fluent output. |
+| `unit` | string | no | `s` | Unit of the duration and the time interval. Rocky's token is ``s``. |
 
 ### rocky_set_size_distribution
 
-Set the size distribution of a particle.
-
-The distribution is a list of sieve sizes with the cumulative percentage
-of the material that is finer than each size. This is how a real
-granular material is described.
+Set the size distribution model on a particle.
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `particle_id` | string | yes |  | Identifier of the particle. |
-| `sizes` | array of number | yes |  | Sieve sizes, largest first. |
-| `cumulative_percentages` | array of number | no | `None` | Cumulative percentage finer than each size, in the same order as
-``sizes``. When omitted, an even distribution is used. |
-| `size_type` | string | no | `None` | Size type, for example ``"sieve"`` or ``"equivalent_diameter"``. |
-| `unit` | string | no | `m` | Unit of the sieve sizes. |
+| `particle_id` | string | yes |  | Particle identifier, for example ``particle_1``. |
+| `model` | string | yes |  | One of ``gaudin_schumann``, ``incomplete_beta``, or ``custom``. |
+| `minimum_size` | number | no | `None` | Minimum sieve size. Omit it to leave the current size. |
+| `minimum_size_ratio` | number | no | `None` | Minimum size as a fraction of the maximum size. |
+| `surface_energy` | number | no | `None` | Surface energy used by an adhesion model such as JKR. |
+| `unit` | string | no | `m` | Unit of ``minimum_size``. |
+| `energy_unit` | string | no | `J/m2` | Unit of ``surface_energy``. |
+| `sizes` | array of number | no | `None` | Sieve sizes for a custom table. Rocky's default token is ``m``. |
+| `cumulative_percent` | array of number | no | `None` | Cumulative percent for each size. Rocky stores a plain number. |
+| `size_type` | string | no | `None` | One of ``sieve``, ``equivalent_diameter``, or ``original_size_scale``. |
+
+### rocky_set_sph
+
+Configure Rocky's SPH fluid settings.
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `enabled` | boolean | no | `None` | Turn SPH on or off. Any other SPH value turns it on when this is omitted. |
+| `solver_model` | string | no | `None` | One of ``WCSPH``, ``IISPH``, or ``DFSPH``. |
+| `size_m` | number | no | `None` | SPH particle size in meters. |
+| `sound_speed` | number | no | `None` | Sound speed in meters per second. |
+| `max_velocity` | number | no | `None` | Maximum expected velocity in meters per second. |
+| `kernel` | string | no | `None` | One of ``cubic``, ``quintic``, or ``wendland``. |
+| `position_correction` | string | no | `None` | One of ``none``, ``xsph``, or ``shift``. |
+| `turbulence` | string | no | `None` | ``laminar`` or ``les``. |
+| `viscosity` | string | no | `None` | One of ``cleary``, ``morris``, or ``custom``. |
+| `viscous_integration` | string | no | `None` | ``explicit`` or ``implicit``. |
+| `surface_tension` | string | no | `None` | One of ``none``, ``CSF``, ``CSS``, ``custom``, or ``pairwise_potential``. |
+| `surface_tension_n_m` | number | no | `None` | Surface tension coefficient. Rocky's token is ``N/m``. |
+| `surface_tension_angle_deg` | number | no | `None` | Boundary contact angle in degrees. Rocky's token is ``dega``. |
+| `stiff_factor` | number | no | `None` | Equation-of-state stiffness. |
+| `timestep_factor` | number | no | `None` | Fraction of the SPH stability limit used as the timestep. |
+| `kernel_distance` | number | no | `None` | Kernel distance factor. |
+| `xsph_factor` | number | no | `None` | Strength of XSPH position correction. |
+| `shepard_density` | boolean | no | `None` | Filter the density with a Shepard filter. |
+| `shepard_pressure` | boolean | no | `None` | Filter the pressure with a Shepard filter. |
+
+### rocky_set_sph_boundary
+
+Set how an SPH fluid meets a wall.
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `wall_id` | string | yes |  | Identifier of the wall. |
+| `boundary_type` | string | yes |  | ``free_slip``, ``no_slip_laminar``, or ``no_slip_turbulent``. |
+| `contact_angle_deg` | number | no | `None` | Surface-tension contact angle in degrees. Rocky's token is ``dega``. |
+| `capillary_friction` | number | no | `None` | Friction coefficient for the capillary force at the wall. |
 
 ### rocky_set_sph_settings
 
@@ -482,6 +876,29 @@ Set the properties of a surface.
 | `center` | array of number | no | `None` | Center of the surface as ``[x, y, z]``. |
 | `unit` | string | no | `m` | Unit of every length value. |
 
+### rocky_set_temperature
+
+Set a temperature in kelvin on a particle inlet, wall, or conveyor.
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `object_id` | string | yes |  | Identifier of a particle inlet, wall, or conveyor. |
+| `temperature` | number | yes |  | Temperature in kelvin. Rocky's token is ``K``. |
+| `thermal_boundary` | string | no | `None` | For a wall: ``adiabatic``, ``prescribed_temperature``, or
+``cfd_coupled_temperature``. A wall temperature selects
+``prescribed_temperature``. |
+
+### rocky_set_wall_mass
+
+Set the mass of a moving wall.
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `wall_id` | string | yes |  | Identifier of the wall. |
+| `mass` | number | yes |  | Boundary mass in kilograms. |
+| `inertia` | array of number | no | `None` | Principal moments of inertia ``[ix, iy, iz]``. Rocky's token is ``kg.m2``. |
+| `disable_time` | number | no | `None` | Time in seconds when the wall stops interacting. Rocky's token is ``s``. |
+
 ### rocky_set_wall_properties
 
 Set the properties of an imported wall.
@@ -494,11 +911,36 @@ Set the properties of an imported wall.
 | `translation` | array of number | no | `None` | Translation of the boundary as ``[x, y, z]``. |
 | `material` | string | no | `None` | Name of the material assigned to the boundary. |
 | `temperature` | number | no | `None` | Boundary temperature. |
+| `temperature_unit` | string | no | `K` | Unit of ``temperature``. Rocky assumes Kelvin when the unit is omitted. |
 | `thermal_boundary_condition_type` | string | no | `None` | Thermal boundary condition type, for example
 ``"prescribed_temperature"``. |
 | `unit` | string | no | `m` | Unit of the translation. |
 
+### rocky_set_wall_wear
+
+Set wall wear. The Archard ratio uses Rocky's ``m3/J`` token.
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `wall_id` | string | yes |  | Identifier of the wall. |
+| `wear_model` | string | no | `None` | ``none``, ``archard``, or ``custom``. A ratio selects ``archard``. |
+| `volume_shear_work_ratio` | number | no | `None` | Removed volume per unit shear work, in cubic meters per joule. |
+
 ## `simulation` in detail
+
+### rocky_delete_results
+
+Delete the results of the current study so the next run starts clean.
+
+_Takes no parameters._
+
+### rocky_extend_simulation
+
+Extend the simulation duration.
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `seconds` | number | yes |  | Extra seconds to add. Must be zero or positive. |
 
 ### rocky_run_simulation
 
@@ -517,6 +959,14 @@ Report the state of the running simulation.
 
 Returns whether the solver is running, the progress percentage, the
 computed time set and whether results are available.
+
+_Takes no parameters._
+
+### rocky_stop_simulation
+
+Stop a running Rocky simulation.
+
+If nothing is running, Rocky leaves the study as it is.
 
 _Takes no parameters._
 
@@ -648,6 +1098,16 @@ Required for every kind except ``"particles_stl"``. |
 | `time_step` | integer | no | `None` | Time step to export. When omitted, the current time step is used. |
 | `output_unit` | string | no | `None` | Unit for the exported geometry. |
 
+### rocky_export_stl
+
+Export walls to an STL file through Rocky's export toolkit.
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `path` | string | yes |  | Destination STL path. |
+| `wall_ids` | array of string | yes |  | Wall identifiers to export, for example ``["wall_1"]``. |
+| `output_unit` | string | no | `m` | Unit written into the file. |
+
 ### rocky_get_curve
 
 Read a time series produced by the simulation.
@@ -689,6 +1149,14 @@ Return the computed time set of the study in seconds.
 
 _Takes no parameters._
 
+### rocky_list_curves
+
+List the curve names available on the particles or a selection.
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `selection_id` | string | no | `None` | Selection to list. When omitted, lists the domain curves. |
+
 ### rocky_list_geometries
 
 List the geometries (imported walls) of the study.
@@ -720,6 +1188,17 @@ List the user processes and registered objects of the study.
 
 _Takes no parameters._
 
+### rocky_save_curve
+
+Write a simulation curve to a CSV file.
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `name` | string | yes |  | Curve name, for example ``"Particles Count"``. |
+| `path` | string | yes |  | Destination CSV path. |
+| `unit` | string | no | `None` | Unit of the curve values. |
+| `selection_id` | string | no | `None` | Selection to read instead of the whole domain. |
+
 ## `scripting` in detail
 
 ### rocky_custom_plot
@@ -747,11 +1226,12 @@ Return the commands executed in this session.
 
 ### rocky_run_python
 
-Run arbitrary Python code in the persistent Python session.
+Run Python against the connected Rocky application and open study.
 
-This is the escape hatch for anything the dedicated tools do not cover.
-The session keeps state between calls, so variables survive from one
-invocation to the next.
+``app`` and ``study`` in the snippet are the same objects the other tools
+use. ``study`` is ``None`` until a project is open. Variables survive from
+one call to the next. This runs in the server process so the live objects
+stay reachable. A separate interpreter cannot hold them.
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|

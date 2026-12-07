@@ -28,10 +28,10 @@ Rocky study, run it, and read the results.
 | | |
 |---|---|
 | **Version** | 0.4.0 |
-| **Tools** | 49 in 6 tool sets (session, project, setup, simulation, post-processing, scripting) |
+| **Tools** | 69 in 6 tool sets (session, project, setup, simulation, post-processing, scripting) |
 | **Transport** | `stdio` (default) and `http` |
 | **Dependencies** | Python ≥ 3.12, `fastmcp`, `numpy`, `pydantic-settings` — no other Ansys package |
-| **Verified** | Full workflow end-to-end over a real MCP stdio handshake, 143 automated tests |
+| **Verified** | Full workflow end-to-end over a real MCP stdio handshake, plus the full `python -m pytest tests/` suite |
 | **Real solver** | Needs a locally installed + licensed **Ansys Rocky 2024 R2 or newer** |
 
 ### Documentation
@@ -251,30 +251,45 @@ register the server, or edit `~/.minimax/mcp.json`.
 | `rocky_save_project` | Save the project. |
 | `rocky_close_project` | Close the project. |
 | `rocky_describe_study` | Full snapshot: elements, domain, solver, processes, simulation state. |
+| `rocky_set_study_info` | Record the study name, description and customer. |
 
 ### Study setup
 
 | Tool | Purpose |
 |---|---|
-| `rocky_import_wall` | Import a geometry file as a wall. |
-| `rocky_set_wall_properties` | Boundary mass, translation, material and temperature of a wall. |
+| `rocky_import_wall` | Import geometry, with Y/Z swap, CAD split, and mesh size. |
 | `rocky_create_surface` | Create a circular or rectangular surface. |
-| `rocky_set_surface_properties` | Size, center and orientation of a surface. |
-| `rocky_create_particle` | Create a particle definition (shape, sieve size). |
-| `rocky_set_particle_properties` | Shape, material, rolling resistance, aspect ratios. |
-| `rocky_set_size_distribution` | A sieve distribution for a real granular material. |
-| `rocky_create_inlet` | Create a particle inlet and set its mass flow rate. |
-| `rocky_set_inlet_properties` | Mass flow, target normal velocity, injection window. |
+| `rocky_create_feed_conveyor` | Create a feed conveyor, including return-belt angle and out-of-plane offset. |
+| `rocky_create_receiving_conveyor` | Create a receiving conveyor with belt motion, profile, and alignment. |
+| `rocky_create_particle` | Create a particle, including size type, rolling resistance, and breakage. |
+| `rocky_set_size_distribution` | Set a particle's size distribution, minimum size, and surface energy. |
+| `rocky_create_material` | Create a solid material, including thermal properties, and assign it. |
+| `rocky_set_material_interaction` | Set friction, restitution, adhesion distance, and stiffness between two materials. |
+| `rocky_create_fluid_material` | Create a Newtonian or Herschel-Bulkley fluid, including thermal properties, and optionally assign it to SPH. |
+| `rocky_create_inlet` | Create a particle inlet with schedule, injection velocity, and repeat period. |
+| `rocky_add_inlet_particle` | Add another particle and its mass flow to an existing inlet. |
+| `rocky_remove_inlet_particle` | Remove a particle from an existing inlet. |
+| `rocky_create_volumetric_inlet` | Fill a box or selected walls with a particle mass at the start. |
 | `rocky_create_outlet` | Create an outlet on a surface. |
+| `rocky_set_domain` | Set limits, periodicity, periodic bounds, and cylindrical divisions. |
+| `rocky_set_simulation_settings` | Duration, timestep, processors, GPU ids, and slicing direction. |
+| `rocky_set_output_property` | Turn a standard or module output on before a run. |
+| `rocky_set_sph` | Configure SPH: solver model (WCSPH, IISPH, or DFSPH), particle size, kernel, viscosity, surface tension, timestep, and Shepard filters. |
+| `rocky_set_sph_boundary` | Set an SPH wall boundary and its contact angle in degrees. |
+| `rocky_set_wall_wear` | Set a wall wear model and the Archard volume per joule. |
+| `rocky_set_wall_mass` | Set a moving wall's mass and principal inertia. |
+| `rocky_set_gravity` | Set the gravity vector on the study physics. |
+| `rocky_set_contact_models` | Set contact models and whether the thermal model is on. |
+| `rocky_set_wall_properties` | Boundary mass, translation, material and temperature of a wall. |
+| `rocky_set_surface_properties` | Size, center and orientation of a surface. |
+| `rocky_set_particle_properties` | Shape, material, rolling resistance, aspect ratios. |
+| `rocky_set_inlet_properties` | Mass flow, target normal velocity, injection window. |
 | `rocky_create_conveyor` | Create a feed or receiving conveyor. |
 | `rocky_set_physics` | Gravity and the contact models (adhesion, friction, restitution, …). |
 | `rocky_set_sph_settings` | Enable SPH and bind its fluid material. |
 | `rocky_create_fluid_inlet` | Create a fluid inlet with a velocity or mass flow. |
-| `rocky_create_material` | Create a solid or fluid material with its physical properties. |
-| `rocky_set_material_interaction` | Friction, restitution and adhesion between two materials. |
-| `rocky_set_domain` | Domain limits, periodicity and boundary-limit behaviour. |
-| `rocky_set_simulation_settings` | Duration, output interval, processors, execution mode, target. |
 | `rocky_set_motion` | Apply a rotation or translation motion to objects. |
+| `rocky_set_temperature` | Set a particle inlet, wall, or conveyor temperature in kelvin. |
 
 ### Run control
 
@@ -283,12 +298,17 @@ register the server, or edit `~/.minimax/mcp.json`.
 | `rocky_run_simulation` | Start the solver (blocking or non-blocking). |
 | `rocky_simulation_status` | Progress, time set, results availability. |
 | `rocky_wait_for_completion` | Wait for the run to finish. |
+| `rocky_stop_simulation` | Stop a running simulation. |
+| `rocky_delete_results` | Delete the current results so the next run starts clean. |
+| `rocky_extend_simulation` | Add time to the simulation duration. |
 
 ### Post-processing
 
 | Tool | Purpose |
 |---|---|
 | `rocky_get_curve` | Read a time series (`Particles Count`, `Particles Mass Flow In/Out`, …). |
+| `rocky_list_curves` | List the curve names on the domain or a selection. |
+| `rocky_save_curve` | Write a time series to a CSV file. |
 | `rocky_list_grid_functions` | List the available grid functions. |
 | `rocky_get_grid_function_stats` | Min/max of a grid function over the time set. |
 | `rocky_create_selection` | Create a cylinder or cube selection process. |
@@ -296,6 +316,7 @@ register the server, or edit `~/.minimax/mcp.json`.
 | `rocky_create_property_process` | Filter the elements of a grid function. |
 | `rocky_create_eulerian_statistics` | Bin the particles into cells for a cell-wise analysis. |
 | `rocky_list_processes` | List user processes and registered objects. |
+| `rocky_export_stl` | Export walls to an STL file. |
 | `rocky_list_output_properties` | Discover the available curves and output properties. |
 | `rocky_get_time_set` | The computed time steps. |
 | `rocky_list_geometries` | The imported walls and their bounding box. |
@@ -410,18 +431,17 @@ src/ansys_rocky_mcp/
 └── tools/
     ├── session_tools.py     status / connect / disconnect
     ├── project_tools.py     project lifecycle, study description, study info
-    ├── setup_tools.py       geometry, particles, inlets, boundaries, domain, motion
+    ├── setup_tools.py       geometry, conveyors, particles, materials, inlets, domain, solver, SPH, wear, motion
     ├── physics_tools.py     gravity and the contact models
-    ├── material_tools.py    materials and material interactions
-    ├── sph_tools.py        SPH settings and fluid inlets
-    ├── run_tools.py         start / poll / wait
-    ├── results_tools.py     curves, grid functions, selections, analysis processes
+    ├── sph_tools.py         SPH settings and fluid inlets
+    ├── run_tools.py         start / poll / wait / stop / extend / delete results
+    ├── results_tools.py     curves, grid functions, selections, analysis processes, STL export, Python escape hatch
     ├── geometry_tools.py    geometry listing and grid function export
     └── export_tools.py      output property discovery and result export
 ```
 
 The tool layer is written against the **Rocky application object** — the same interface
-`pyrocky` returns from `RockyClient.api()` (`CreateProject`, `GetProject`, `GetVersion`,
+`pyrocky` returns from `RockyClient.api` (`CreateProject`, `GetProject`, `GetVersion`,
 …). Both backends expose that interface, so tool code is identical whether a real Rocky
 application or the simulator is behind it.
 
@@ -491,18 +511,19 @@ so the two cannot drift apart silently.
   differences on the first run against a real installation.
 - The mock backend models bulk transport, not particle–particle contact mechanics. It is
   a simulator for interface exploration and testing, **not** a DEM solver.
-- Export covers particle shapes, geometry, geometry loads and FEM forces. The remaining
-  export toolkit entries (`ExportHTC`, `ExportGeometryLoadsMultiTime`) are not exposed
-  as tools.
+- Export covers particle shapes, geometry, geometry loads, FEM forces and wall STL. The
+  remaining export toolkit entries (`ExportHTC`, `ExportGeometryLoadsMultiTime`) are not
+  exposed as tools.
 
 ### An API detail worth knowing
 
 In the Rocky API the **user process collection belongs to the project, not the study** —
 `project.GetUserProcessCollection()`, never `study.GetUserProcessCollection()`. The same
 split shows up elsewhere: `study.GetSolver()` returns the simulator run that owns
-`SetSimulationDuration`, and surfaces take a *sequence* for `SetCenter` while cylinder
-selection processes take three separate scalars. Getting these wrong fails only against
-a real installation, which is exactly why `scripts/audit_api_calls.py` exists.
+`SetSimulationDuration`, MPI settings live behind `solver.GetMpiSettings()` rather than on
+the solver itself, and surfaces take a *sequence* for `SetCenter` while cylinder selection
+processes take three separate scalars. Getting these wrong fails only against a real
+installation, which is exactly why `scripts/audit_api_calls.py` exists.
 
 ## License
 

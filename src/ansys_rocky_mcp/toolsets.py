@@ -62,7 +62,7 @@ TOOL_SETS: dict[str, dict[str, str]] = {
     SET_SETUP: {
         "description": (
             "Build the DEM study: geometry, boundaries, particles, inlets, "
-            "outlets, conveyors, physics and materials."
+            "outlets, conveyors, physics, materials and SPH."
         ),
         "skill": (
             "Build the study in this order. 1) Import geometry with "
@@ -70,14 +70,18 @@ TOOL_SETS: dict[str, dict[str, str]] = {
             "properties. 2) Create the particle with rocky_create_particle, then "
             "give it a real size distribution with rocky_set_size_distribution. "
             "3) Create the inlet and outlet surfaces and attach the particle "
-            "with rocky_create_inlet and rocky_create_outlet. 4) Set the physics "
-            "with rocky_set_physics (gravity and contact models), create materials "
-            "with rocky_create_material and describe how they interact with "
-            "rocky_set_material_interaction. 5) Bound the domain with "
-            "rocky_set_domain and configure the solver with "
-            "rocky_set_simulation_settings. 6) Call rocky_describe_study and check "
-            "the result before running. Objects are addressed by the short "
-            "identifiers the tools return, such as surface_1 or particle_1."
+            "with rocky_create_inlet and rocky_create_outlet; rocky_create_"
+            "volumetric_inlet fills a box or selected walls instead. 4) Add "
+            "conveyors with rocky_create_feed_conveyor or rocky_create_receiving_"
+            "conveyor. 5) Set the physics with rocky_set_gravity and "
+            "rocky_set_contact_models (or rocky_set_physics), create materials "
+            "with rocky_create_material and rocky_create_fluid_material, and "
+            "describe how they interact with rocky_set_material_interaction. "
+            "6) For SPH, configure rocky_set_sph and rocky_set_sph_boundary. "
+            "7) Bound the domain with rocky_set_domain and configure the solver "
+            "with rocky_set_simulation_settings. 8) Call rocky_describe_study "
+            "and check the result before running. Objects are addressed by the "
+            "short identifiers the tools return, such as surface_1 or particle_1."
         ),
     },
     SET_SIMULATION: {
@@ -85,20 +89,23 @@ TOOL_SETS: dict[str, dict[str, str]] = {
         "skill": (
             "Call rocky_run_simulation with non_blocking true, then poll "
             "rocky_simulation_status for progress, or rocky_wait_for_completion "
-            "to block until the run finishes. Results only exist once the "
-            "simulation has completed."
+            "to block until the run finishes. rocky_stop_simulation stops a run, "
+            "rocky_extend_simulation adds time to it, and rocky_delete_results "
+            "clears the results so the next run starts clean. Results only exist "
+            "once the simulation has completed."
         ),
     },
     SET_POST_PROCESSING: {
         "description": ("Read curves and grid functions, build selections and export results."),
         "skill": (
-            "Call rocky_list_output_properties to discover the available curve "
-            "names instead of guessing them, then rocky_get_curve to read a time "
-            "series. Use rocky_list_grid_functions and rocky_get_grid_function_"
-            "stats for field data, and rocky_create_selection to restrict results "
-            "to a region. rocky_get_time_set lists the computed time steps. "
-            "rocky_export_results and rocky_export_particle_data write the results "
-            "to disk."
+            "Call rocky_list_output_properties or rocky_list_curves to discover "
+            "the available curve names instead of guessing them, then "
+            "rocky_get_curve to read a time series and rocky_save_curve to write "
+            "one to disk. Use rocky_list_grid_functions and rocky_get_grid_"
+            "function_stats for field data, and rocky_create_selection to "
+            "restrict results to a region. rocky_get_time_set lists the computed "
+            "time steps. rocky_export_results, rocky_export_particle_data and "
+            "rocky_export_stl write the results to disk."
         ),
     },
     SET_SCRIPTING: {

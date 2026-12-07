@@ -39,25 +39,25 @@ async def test_material_is_created_and_referenced(study: Client) -> None:
     )
     assert result.data["material_id"] == "material_1"
     assert result.data["density"] == pytest.approx(2700.0)
-    assert result.data["kind"] == "solid"
 
 
 async def test_material_interaction_is_applied(study: Client) -> None:
     """Friction and restitution are set on the material pair."""
-    await study.call_tool("rocky_create_material", {"name": "Granite"})
+    first = await study.call_tool("rocky_create_material", {"name": "Granite"})
+    second = await study.call_tool("rocky_create_material", {"name": "Steel"})
     result = await study.call_tool(
         "rocky_set_material_interaction",
         {
-            "first_material": "Default Particles",
-            "second_material": "Granite",
+            "material_a": first.data["material_id"],
+            "material_b": second.data["material_id"],
             "static_friction": 0.6,
             "dynamic_friction": 0.45,
-            "restitution_coefficient": 0.15,
+            "restitution": 0.15,
         },
     )
     assert result.data["static_friction"] == pytest.approx(0.6)
     assert result.data["dynamic_friction"] == pytest.approx(0.45)
-    assert result.data["restitution_coefficient"] == pytest.approx(0.15)
+    assert result.data["restitution"] == pytest.approx(0.15)
 
 
 async def test_particle_properties_are_applied(study: Client) -> None:
@@ -96,25 +96,28 @@ async def test_size_distribution_is_set(study: Client) -> None:
         "rocky_set_size_distribution",
         {
             "particle_id": particle_id,
+            "model": "custom",
             "sizes": [0.1, 0.05, 0.025],
-            "cumulative_percentages": [100, 75, 20],
+            "cumulative_percent": [100, 75, 20],
         },
     )
-    assert result.data["sizes"] == [0.1, 0.05, 0.025]
-    assert result.data["cumulative_percentages"] == [100, 75, 20]
+    assert result.data["model"] == "custom"
+    assert result.data["sizes_m"] == pytest.approx([0.1, 0.05, 0.025])
+    assert result.data["cumulative_percent"] == pytest.approx([100, 75, 20])
 
 
-async def test_size_distribution_requires_two_sizes(study: Client) -> None:
-    """A distribution needs at least two sieve sizes."""
+async def test_size_distribution_needs_sizes_and_percentages(study: Client) -> None:
+    """A custom table needs both the sizes and the cumulative percentages."""
     objects = await study.call_tool("rocky_list_processes")
     particle_id = next(
         entry["id"]
         for entry in objects.data["registered_objects"]
         if entry["category"] == "particle"
     )
-    with pytest.raises(ToolError, match="at least two sieve sizes"):
+    with pytest.raises(ToolError, match="must be given together"):
         await study.call_tool(
-            "rocky_set_size_distribution", {"particle_id": particle_id, "sizes": [0.1]}
+            "rocky_set_size_distribution",
+            {"particle_id": particle_id, "model": "custom", "sizes": [0.1]},
         )
 
 
@@ -133,7 +136,7 @@ async def test_wall_properties_are_applied(study: Client, tmp_path) -> None:
             "boundary_mass": 100.0,
             "translation": [5.7, -2.0, 0.0],
             "material": "Default Boundary",
-            "temperature": 20.0,
+            "temperature": 293.15,
         },
     )
     assert result.data["applied"]["boundary_mass"] == pytest.approx(100.0)
@@ -193,7 +196,7 @@ async def test_domain_periodicity_is_applied(study: Client) -> None:
         {
             "min_values": [0.0, -5.0, -3.0],
             "max_values": [10.0, 2.0, 3.0],
-            "cartesian_periodic_directions": "X",
+            "periodic_directions": "X",
             "periodic_at_geometry_limits": True,
         },
     )
@@ -206,10 +209,9 @@ async def test_solver_extras_are_applied(study: Client) -> None:
     """The simulation target and the compressed file flag reach the solver."""
     result = await study.call_tool(
         "rocky_set_simulation_settings",
-        {"simulation_target": "CPU", "use_compressed_files": True, "processors": 2},
+        {"compressed_files": True, "processors": 2},
     )
-    assert result.data["simulation_target"] == "CPU"
-    assert result.data["use_compressed_files"] is True
+    assert result.data["compressed_files"] is True
     assert result.data["processors"] == 2
 
 

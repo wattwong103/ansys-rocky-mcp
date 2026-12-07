@@ -10,25 +10,23 @@ from fastmcp.exceptions import ToolError
 async def test_fluid_material_is_created(study: Client) -> None:
     """A fluid material is created with its viscosity."""
     result = await study.call_tool(
-        "rocky_create_material",
-        {"name": "Water", "kind": "fluid", "density": 1000.0, "viscosity": 0.001},
+        "rocky_create_fluid_material",
+        {"name": "Water", "density": 1000.0, "viscosity": 0.001},
     )
-    assert result.data["kind"] == "fluid"
-    assert result.data["material_id"] == "material_1"
-    assert result.data["density"] == pytest.approx(1000.0)
+    assert result.data["fluid_id"] == "fluid_1"
+    assert result.data["density_kg_m3"] == pytest.approx(1000.0)
+    assert result.data["viscosity_pa_s"] == pytest.approx(0.001)
 
 
-async def test_material_kind_is_validated(study: Client) -> None:
-    """An unknown material kind is rejected."""
-    with pytest.raises(ToolError, match="Unknown material kind"):
-        await study.call_tool("rocky_create_material", {"name": "X", "kind": "plasma"})
+async def test_fluid_rheology_is_validated(study: Client) -> None:
+    """An unknown fluid rheology is rejected."""
+    with pytest.raises(ToolError, match="Unknown rheology"):
+        await study.call_tool("rocky_create_fluid_material", {"name": "X", "rheology": "plasma"})
 
 
 async def test_sph_settings_are_applied(study: Client) -> None:
     """SPH is enabled and bound to a fluid material."""
-    await study.call_tool(
-        "rocky_create_material", {"name": "Water", "kind": "fluid", "viscosity": 0.001}
-    )
+    await study.call_tool("rocky_create_fluid_material", {"name": "Water", "viscosity": 0.001})
     result = await study.call_tool(
         "rocky_set_sph_settings",
         {"enabled": True, "fluid_material": "Water", "eulerian_solution": True},

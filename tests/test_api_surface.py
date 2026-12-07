@@ -72,6 +72,15 @@ MOCK_MIRRORS: dict[str, tuple[str, ...]] = {
     # implement the kraken20 KAGrid interface.
     "MockEulerianGridFunction": (),
     "MockGeometryGridFunction": (),
+    "MockGridFunction": (),
+    "MockNewtonianRheology": ("RANewtonianRheologicalModel",),
+    "MockHerschelBulkleyRheology": ("RAHerschelBulkleyRheologicalModel",),
+    "MockSizeDistributionEntry": ("RASizeDistribution",),
+    "MockVolumetricInlet": ("RAVolumetricInlet",),
+    "MockExecutionSettings": ("RALocalExecutionSettings",),
+    "MockMpiSettings": ("RAMpiSettings",),
+    "MockFeedConveyor": ("RAFeedConveyor",),
+    "MockReceivingConveyor": ("RAReceivingConveyor",),
 }
 
 #: Methods that exist on a sci20/kraken20 base class the stubs only reference.

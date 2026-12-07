@@ -7,7 +7,6 @@ from typing import Any
 from ansys_rocky_mcp.tools import (
     export_tools,
     geometry_tools,
-    material_tools,
     physics_tools,
     project_tools,
     results_tools,
@@ -26,7 +25,6 @@ def register_all(mcp: Any) -> None:
     project_tools.register(mcp)
     setup_tools.register(mcp)
     physics_tools.register(mcp)
-    material_tools.register(mcp)
     sph_tools.register(mcp)
     run_tools.register(mcp)
     results_tools.register(mcp)

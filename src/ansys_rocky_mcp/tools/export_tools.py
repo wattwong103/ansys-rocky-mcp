@@ -9,6 +9,7 @@ from fastmcp import Context
 from fastmcp.exceptions import ToolError
 
 from ansys_rocky_mcp.tools._common import (
+    curve_names,
     envelope,
     get_session,
     record_command,
@@ -52,10 +53,11 @@ async def rocky_list_output_properties(ctx: Context) -> dict[str, Any]:
     except Exception:
         grid_functions = []
 
+    names = curve_names(properties)
     return envelope(
         session,
-        output_properties=properties,
-        curve_names=sorted(properties),
+        output_properties=names,
+        curve_names=names,
         grid_functions=grid_functions,
     )
 
